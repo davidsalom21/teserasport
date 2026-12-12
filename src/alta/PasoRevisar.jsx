@@ -1,0 +1,44 @@
+import { euros, TEMPORALIDADES, MODALIDADES } from '../lib/catalogo'
+
+export default function PasoRevisar({ producto, sel, bono, precio, datos, archivo, rgpd, setRgpd, centro }) {
+  const temp = TEMPORALIDADES.find(t => t.id === producto.temporalidad)?.nombre
+  const moda = MODALIDADES.find(m => m.id === producto.modalidad)?.nombre
+
+  return (
+    <section>
+      <h1>Revisa y envía</h1>
+
+      <div className="tarjeta resumen">
+        <Fila k="Abono" v={producto.nombre} />
+        <Fila k="Pago" v={temp} />
+        {producto.tipo !== 'pack' && producto.tipo !== 'todo_incluido' && <Fila k="Horario" v={moda} />}
+        {sel.packs.length > 0 && producto.tipo !== 'todo_incluido' && <Fila k="Actividades" v={sel.packs.join(', ')} />}
+        <Fila k="Descuento" v={bono ? `${bono.nombre} (−${Number(bono.porcentaje)} %)` : 'Ninguno'} />
+        {archivo && <Fila k="Justificante" v={archivo.name} />}
+        <div className="fila total"><span>Total {temp?.toLowerCase()}</span><strong>{euros(precio)}</strong></div>
+      </div>
+
+      <div className="tarjeta resumen">
+        <Fila k="Nombre" v={`${datos.nombre} ${datos.apellido1} ${datos.apellido2}`.trim()} />
+        <Fila k="Documento" v={datos.documento.toUpperCase()} />
+        <Fila k="Teléfono" v={datos.telefono} />
+        <Fila k="Correo" v={datos.email} />
+      </div>
+
+      <h2>Qué pasa ahora</h2>
+      <ol className="siguientes">
+        <li>Recepción revisa tu solicitud{archivo ? ' y el justificante' : ''}.</li>
+        <li>Te avisamos cuando esté aprobada.</li>
+        <li>Pasas por recepción con el DNI: pagas con tarjeta o domiciliación y te dan la pulsera.</li>
+      </ol>
+      <p className="nota">La plaza queda reservada cuando se paga. Para darte de baja hay que avisar antes del día 24 del último mes.</p>
+
+      <label className="casilla">
+        <input type="checkbox" checked={rgpd} onChange={e => setRgpd(e.target.checked)} />
+        <span>Acepto que {centro.nombre} trate mis datos para gestionar mi inscripción, conforme a su política de protección de datos.</span>
+      </label>
+    </section>
+  )
+}
+
+const Fila = ({ k, v }) => <div className="fila"><span>{k}</span><strong>{v}</strong></div>
