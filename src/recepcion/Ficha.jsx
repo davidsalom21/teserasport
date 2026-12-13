@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { supabase } from '../lib/supabase'
+import { supabase, avisar } from '../lib/supabase'
 import { euros, edadEn, MODALIDADES } from '../lib/catalogo'
 import { etiquetasTrainingym } from '../lib/etiquetas'
 import { SELECT_SOLICITUD } from './Recepcion'
@@ -57,6 +57,7 @@ export default function Ficha({ id, user, onVolver }) {
       const { error } = await supabase.from('solicitudes')
         .update({ estado, revisada_por: user.id, revisada_at: ahora(), ...extra }).eq('id', id)
       if (error) throw error
+      avisar(id)
       onVolver()
     } catch (e) {
       alert(e.message)

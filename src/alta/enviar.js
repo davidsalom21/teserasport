@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabase'
+import { supabase, avisar } from '../lib/supabase'
 
 // Guarda la ficha, crea la solicitud y sube el justificante.
 // El precio lo recalcula la base de datos; el que se ve en pantalla es orientativo.
@@ -38,6 +38,7 @@ export async function enviarAlta({ catalogo, user, personaId, datos, producto, s
 
   const { error: e4 } = await supabase.from('solicitudes').update({ estado: 'enviada' }).eq('id', sol.id)
   if (e4) throw traducir(e4)
+  avisar(sol.id)
 }
 
 function traducir(e) {

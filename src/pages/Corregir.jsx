@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { supabase } from '../lib/supabase'
+import { supabase, avisar } from '../lib/supabase'
 
 // El usuario sube un justificante nuevo y la solicitud vuelve a recepción
 export default function Corregir({ solicitud, user, persona, onHecho }) {
@@ -23,6 +23,7 @@ export default function Corregir({ solicitud, user, persona, onHecho }) {
       }
       const { error } = await supabase.from('solicitudes').update({ estado: 'enviada' }).eq('id', solicitud.id)
       if (error) throw error
+      avisar(solicitud.id)
       onHecho()
     } catch (e) {
       alert(e.message)

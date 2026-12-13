@@ -8,3 +8,11 @@ export const supabase = createClient(URL, KEY)
 
 // Centro con el que trabaja esta instalación de la app
 export const CENTRO_SLUG = 'carcaixent'
+
+// Pide al servidor que avise por correo del estado actual de una solicitud.
+// Si falla, no bloquea nada: el usuario siempre puede verlo en su cuenta.
+export function avisar(solicitudId) {
+  supabase.functions.invoke('avisar', { body: { solicitud_id: solicitudId } })
+    .then(({ data, error }) => { if (error || !data?.enviado) console.warn('Aviso por correo:', error || data) })
+    .catch(() => {})
+}
