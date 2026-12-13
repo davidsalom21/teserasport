@@ -48,6 +48,8 @@ function mensaje(estado: string, s: any, centro: string) {
   }
 }
 
+const texto = (h: string) => h.replace(/<\/p>/g, '\n\n').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/[ \t]+\n/g, '\n').replace(/\n[ \t]+/g, '\n').replace(/\n{3,}/g, '\n\n').trim()
+
 function plantilla(nombre: string, cuerpo: string, centro: string) {
   return `<div style="font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;max-width:520px;margin:auto;color:#0e3b43">
     <div style="background:#0e3b43;color:#fff;padding:16px 20px;border-radius:12px 12px 0 0;font-weight:700">TeseraSport</div>
@@ -87,7 +89,12 @@ Deno.serve(async req => {
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${RESEND}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: REMITENTE, to: para, subject: m.asunto, html: plantilla(p.nombre, m.cuerpo, s.centros.nombre) }),
+      body: JSON.stringify({
+        from: REMITENTE, to: para, subject: m.asunto,
+        html: plantilla(p.nombre, m.cuerpo, s.centros.nombre),
+        // Versión solo texto: los filtros de correo desconfían de los mensajes que solo llevan HTML
+        text: texto(`Hola, ${p.nombre}:\n\n${m.cuerpo}\n\nVer mi solicitud: ${WEB}\n\n${s.centros.nombre}`),
+      }),
     })
     if (!r.ok) return json({ enviado: false, motivo: await r.text() }, 502)
 
