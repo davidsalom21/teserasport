@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { euros } from '../lib/catalogo'
+import Corregir from './Corregir'
 
 const ESTADOS = {
   borrador: ['Sin enviar', 'gris'],
@@ -16,17 +17,20 @@ export default function MiCuenta({ user, onNueva }) {
   const [persona, setPersona] = useState(null)
   const [solicitudes, setSolicitudes] = useState(null)
 
+  const [version, setVersion] = useState(0)
+  const recargar = () => setVersion(v => v + 1)
+
   useEffect(() => {
     (async () => {
       const { data: p } = await supabase.from('personas').select('*').eq('auth_user_id', user.id).maybeSingle()
       setPersona(p)
       if (!p) return setSolicitudes([])
       const { data } = await supabase.from('solicitudes')
-        .select('*, productos(nombre, temporalidad), bonificaciones(nombre)')
+        .select('*, productos(nombre, temporalidad), bonificaciones(nombre, codigo, documento_requerido)')
         .eq('persona_id', p.id).order('created_at', { ascending: false })
       setSolicitudes(data || [])
     })()
-  }, [user.id])
+  }, [user.id, version])
 
   if (!solicitudes) return <p className="cargando">Cargando…</p>
 
@@ -55,8 +59,10 @@ export default function MiCuenta({ user, onNueva }) {
               {s.bonificaciones ? ` · ${s.bonificaciones.nombre}` : ''}
             </p>
             <span className={`etiqueta ${color}`}>{texto}</span>
-            {s.estado === 'requiere_correccion' && s.motivo_correccion &&
-              <p className="aviso naranja">{s.motivo_correccion}</p>}
+            {s.estado === 'requiere_correccion' && <>
+              {s.motivo_correccion && <p className="aviso naranja">{s.motivo_correccion}</p>}
+              <Corregir solicitud={s} user={user} persona={persona} onHecho={recargar} />
+            </>}
             {s.estado === 'aprobada' &&
               <p className="detalle">Trae tu DNI. En recepción te cobran y te dan la pulsera.</p>}
           </article>

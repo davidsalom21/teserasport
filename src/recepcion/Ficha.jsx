@@ -1,0 +1,180 @@
+import { useEffect, useState } from 'react'
+import { supabase } from '../lib/supabase'
+import { euros, edadEn, MODALIDADES } from '../lib/catalogo'
+import { etiquetasTrainingym } from '../lib/etiquetas'
+import { SELECT_SOLICITUD } from './Recepcion'
+
+const ESTADO = {
+  enviada: 'Enviada', en_revision: 'En revisión', requiere_correccion: 'Esperando corrección',
+  aprobada: 'Aprobada · falta recoger pulsera', rechazada: 'Rechazada', completada: 'Completada', borrador: 'Borrador',
+}
+
+export default function Ficha({ id, user, onVolver }) {
+  const [s, setS] = useState(null)
+  const [urls, setUrls] = useState({})
+  const [accion, setAccion] = useState(null)       // 'correccion' | 'rechazo'
+  const [motivo, setMotivo] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+
+  async function cargar() {
+    const { data, error } = await supabase.from('solicitudes').select(SELECT_SOLICITUD).eq('id', id).single()
+    if (error) return alert(error.message)
+    if (data.estado === 'enviada') {
+      await supabase.from('solicitudes').update({ estado: 'en_revision' }).eq('id', id)
+      data.estado = 'en_revision'
+    }
+    setS(data)
+    const u = {}
+    for (const d of data.documentos) if (d.storage_path) {
+      const { data: f } = await supabase.storage.from('justificantes').createSignedUrl(d.storage_path, 600)
+      if (f) u[d.id] = f.signedUrl
+    }
+    setUrls(u)
+  }
+  useEffect(() => { cargar() }, [id])
+
+  if (!s) return <p className="cargando">Cargando…</p>
+  const p = s.personas
+  const edad = edadEn(p.fecha_nacimiento)
+  const pendientes = s.documentos.filter(d => d.estado === 'pendiente')
+  const ahora = () => new Date().toISOString()
+
+  // Cierra los justificantes: se marca el resultado y se borra el archivo
+  async function cerrarDocumentos(estado) {
+    for (const d of pendientes) {
+      if (d.storage_path) await supabase.storage.from('justificantes').remove([d.storage_path])
+      const { error } = await supabase.from('documentos').update({
+        estado, validado_por: user.id, validado_at: ahora(), storage_path: null, archivo_borrado_at: ahora(),
+      }).eq('id', d.id)
+      if (error) throw error
+    }
+  }
+
+  async function cambiar(estado, extra = {}, docs = null) {
+    setOcupado(true)
+    try {
+      if (docs) await cerrarDocumentos(docs)
+      const { error } = await supabase.from('solicitudes')
+        .update({ estado, revisada_por: user.id, revisada_at: ahora(), ...extra }).eq('id', id)
+      if (error) throw error
+      onVolver()
+    } catch (e) {
+      alert(e.message)
+      setOcupado(false)
+    }
+  }
+
+  const modalidad = MODALIDADES.find(m => m.id === s.productos.modalidad)?.nombre
+  const direccion = [p.via, p.numero, p.piso && `${p.piso}º`, p.puerta && `pta. ${p.puerta}`].filter(Boolean).join(', ')
+  const campos = [
+    ['Documento', p.documento], ['Nombre', p.nombre], ['Primer apellido', p.apellido1], ['Segundo apellido', p.apellido2],
+    ['Fecha de nacimiento', p.fecha_nacimiento && new Date(p.fecha_nacimiento).toLocaleDateString('es-ES')],
+    ['Sexo', p.sexo], ['Correo', p.email], ['Móvil', p.telefono], ['Otro teléfono', p.telefono2],
+    ['Dirección', direccion], ['Código postal', p.codigo_postal], ['Municipio', p.municipio],
+  ]
+  const responsable = p.resp_nombre && [
+    ['Responsable', `${p.resp_nombre} ${p.resp_apellidos || ''}`.trim()], ['DNI responsable', p.resp_documento],
+    ['Teléfono responsable', p.resp_telefono], ['Correo responsable', p.resp_email],
+  ]
+
+  return (
+    <div className="ficha">
+      <button className="enlace" onClick={onVolver}>← Volver a la lista</button>
+      <div className="ficha-cabecera">
+        <h1>{p.nombre} {p.apellido1} {p.apellido2}</h1>
+        <span className="etiqueta azul">{ESTADO[s.estado]}</span>
+      </div>
+      <p className="detalle">{edad != null && `${edad} años · `}Solicitud del {new Date(s.created_at).toLocaleString('es-ES')}</p>
+
+      <div className="columnas">
+        <div>
+          <section className="tarjeta resumen">
+            <h2>Abono</h2>
+            <Fila k="Producto" v={s.productos.nombre} />
+            <Fila k="Pago" v={s.productos.temporalidad} />
+            {s.productos.tipo !== 'pack' && <Fila k="Horario" v={modalidad} />}
+            {s.packs.length > 0 && <Fila k="Packs" v={s.packs.join(', ')} />}
+            <Fila k="Descuento" v={s.bonificaciones ? `${s.bonificaciones.nombre} (−${Number(s.bonificaciones.porcentaje)} %)` : 'Ninguno'} />
+            <div className="fila total"><span>A cobrar</span><strong>{euros(s.precio)}</strong></div>
+            <p className="nota">Trainingym: {etiquetasTrainingym(s.productos, s.packs).join(' · ')}</p>
+          </section>
+
+          {s.documentos.length > 0 && (
+            <section className="tarjeta">
+              <h2>Justificante</h2>
+              {s.bonificaciones && <p className="nota">Debe ser: {s.bonificaciones.documento_requerido}</p>}
+              {s.documentos.map(d => (
+                <div key={d.id} className="documento">
+                  {urls[d.id]
+                    ? (/\.pdf$/i.test(d.storage_path)
+                        ? <a className="boton secundario" href={urls[d.id]} target="_blank" rel="noreferrer">Abrir PDF</a>
+                        : <a href={urls[d.id]} target="_blank" rel="noreferrer"><img src={urls[d.id]} alt="Justificante" /></a>)
+                    : <p className="detalle">
+                        {d.estado === 'validado' ? 'Validado' : d.estado === 'rechazado' ? 'No válido' : 'Pendiente'}
+                        {d.archivo_borrado_at && ` · archivo borrado el ${new Date(d.archivo_borrado_at).toLocaleDateString('es-ES')}`}
+                      </p>}
+                </div>
+              ))}
+              {pendientes.length > 0 && <p className="nota">Al aprobar o pedir corrección, el archivo se borra.</p>}
+            </section>
+          )}
+        </div>
+
+        <section className="tarjeta">
+          <h2>Datos para DeporVision</h2>
+          <p className="nota">Pulsa un dato para copiarlo.</p>
+          {[...campos, ...(responsable || [])].filter(([, v]) => v).map(([k, v]) => <Copiable key={k} k={k} v={v} />)}
+        </section>
+      </div>
+
+      {s.motivo_correccion && <p className="aviso naranja">Motivo indicado: {s.motivo_correccion}</p>}
+
+      {['en_revision', 'enviada'].includes(s.estado) && !accion && (
+        <div className="acciones">
+          <button className="boton" disabled={ocupado} onClick={() => cambiar('aprobada', { motivo_correccion: null }, 'validado')}>
+            Aprobar
+          </button>
+          <button className="boton secundario" onClick={() => setAccion('correccion')}>Pedir corrección</button>
+          <button className="boton secundario peligro" onClick={() => setAccion('rechazo')}>Rechazar</button>
+        </div>
+      )}
+
+      {accion && (
+        <div className="tarjeta">
+          <label>{accion === 'correccion' ? '¿Qué tiene que corregir?' : '¿Por qué se rechaza?'}
+            <textarea rows={3} value={motivo} onChange={e => setMotivo(e.target.value)}
+              placeholder={accion === 'correccion' ? 'Ej.: el certificado está caducado, sube uno actual.' : ''} />
+          </label>
+          <p className="nota">El usuario verá este texto en su cuenta.</p>
+          <div className="acciones">
+            <button className="boton" disabled={!motivo.trim() || ocupado}
+              onClick={() => cambiar(accion === 'correccion' ? 'requiere_correccion' : 'rechazada',
+                { motivo_correccion: motivo.trim() }, 'rechazado')}>
+              {accion === 'correccion' ? 'Enviar al usuario' : 'Rechazar solicitud'}
+            </button>
+            <button className="boton secundario" onClick={() => { setAccion(null); setMotivo('') }}>Cancelar</button>
+          </div>
+        </div>
+      )}
+
+      {s.estado === 'aprobada' && (
+        <div className="acciones">
+          <button className="boton" disabled={ocupado} onClick={() => cambiar('completada')}>Cobrado y pulsera entregada</button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+const Fila = ({ k, v }) => <div className="fila"><span>{k}</span><strong>{v}</strong></div>
+
+function Copiable({ k, v }) {
+  const [ok, setOk] = useState(false)
+  return (
+    <button className="copiable" onClick={() => {
+      navigator.clipboard?.writeText(String(v)); setOk(true); setTimeout(() => setOk(false), 1200)
+    }}>
+      <span>{k}</span><strong>{ok ? 'Copiado ✓' : v}</strong>
+    </button>
+  )
+}

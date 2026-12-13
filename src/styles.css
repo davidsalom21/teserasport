@@ -161,3 +161,47 @@ input:focus, select:focus { outline: 2px solid var(--agua); outline-offset: 0; b
 .etiqueta.verde { background: #e3f6f3; color: #135a53; }
 .etiqueta.rojo { background: #fbe9e5; color: #8a2f1d; }
 .subida h2 { margin-top: 0; }
+
+/* Menú del personal */
+.menu { display: flex; gap: 4px; margin-left: auto; margin-right: 14px; }
+.menu button { background: transparent; border: 0; color: #cfe7e4; padding: 6px 12px; border-radius: 999px; font-size: .9rem; }
+.menu .activo { background: rgba(255,255,255,.14); color: #fff; font-weight: 600; }
+.contenido.ancho { max-width: 1080px; padding-bottom: 60px; }
+
+/* Recepción */
+.filtros { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 12px; }
+.filtros button { border: 1px solid var(--linea); background: #fff; color: var(--tinta-2); border-radius: 999px; padding: 8px 14px; display: inline-flex; gap: 8px; align-items: center; }
+.filtros .activo { background: var(--tinta); border-color: var(--tinta); color: #fff; }
+.contador { background: var(--naranja); color: #3a2207; border-radius: 999px; font-size: .75rem; font-weight: 700; padding: 1px 7px; }
+.buscador { margin-bottom: 12px; }
+.tabla { display: flex; flex-direction: column; gap: 8px; }
+.tabla-fila {
+  display: grid; grid-template-columns: 1.3fr 1.5fr 1fr auto; gap: 14px; align-items: center; text-align: left;
+  background: #fff; border: 1px solid var(--linea); border-radius: 12px; padding: 12px 16px; color: var(--tinta);
+}
+.tabla-fila:hover { border-color: var(--tinta-2); }
+.tabla-fila small { display: block; color: var(--suave); font-size: .8rem; margin-top: 2px; }
+.col-extra { display: flex; flex-wrap: wrap; gap: 4px; }
+.col-extra .etiqueta { margin: 0; }
+@media (max-width: 720px) {
+  .tabla-fila { grid-template-columns: 1fr auto; }
+  .col-producto, .col-extra { grid-column: 1; }
+  .col-precio { grid-row: 1; grid-column: 2; }
+}
+
+.ficha-cabecera { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; }
+.ficha-cabecera h1 { margin: 0; }
+.ficha h2 { margin-top: 0; }
+.columnas { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; align-items: start; }
+@media (max-width: 720px) { .columnas { grid-template-columns: 1fr; } }
+.documento img { width: 100%; max-height: 420px; object-fit: contain; border-radius: 10px; background: #f0ede6; }
+.copiable {
+  display: flex; justify-content: space-between; gap: 12px; width: 100%; text-align: left;
+  background: none; border: 0; border-bottom: 1px solid #f0ede6; padding: 9px 0; color: var(--tinta); font-size: .92rem;
+}
+.copiable span { color: var(--suave); }
+.copiable:hover strong { color: var(--agua-osc); }
+.acciones { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; }
+.boton.peligro { color: var(--rojo); border-color: #efc9bf; }
+textarea { font: inherit; font-size: 1rem; padding: 11px 12px; border: 1px solid var(--linea); border-radius: 10px; width: 100%; resize: vertical; }
+.corregir { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }

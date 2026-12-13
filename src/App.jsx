@@ -4,12 +4,14 @@ import { cargarCatalogo } from './lib/catalogo'
 import Acceso from './pages/Acceso'
 import MiCuenta from './pages/MiCuenta'
 import Alta from './alta/Alta'
+import Recepcion from './recepcion/Recepcion'
 
 export default function App() {
   const [session, setSession] = useState(undefined)
   const [catalogo, setCatalogo] = useState(null)
   const [error, setError] = useState(null)
   const [vista, setVista] = useState('cuenta')
+  const [rol, setRol] = useState(null)
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session))
@@ -18,20 +20,36 @@ export default function App() {
     return () => data.subscription.unsubscribe()
   }, [])
 
+  // ¿Trabaja en el centro? Entonces ve también el panel de recepción
+  useEffect(() => {
+    if (!session || !catalogo) return setRol(null)
+    supabase.from('personal_centro').select('rol').eq('user_id', session.user.id).eq('centro_id', catalogo.centro.id)
+      .maybeSingle().then(({ data }) => {
+        setRol(data?.rol ?? null)
+        if (data) setVista(v => v === 'cuenta' ? 'recepcion' : v)
+      })
+  }, [session?.user.id, catalogo])
+
   if (error) return <Marco><p className="aviso error">No se ha podido cargar el catálogo: {error}</p></Marco>
   if (session === undefined || !catalogo) return <Marco><p className="cargando">Cargando…</p></Marco>
   if (!session) return <Marco><Acceso centro={catalogo.centro} /></Marco>
 
   return (
-    <Marco usuario={session.user} onSalir={() => supabase.auth.signOut()}>
-      {vista === 'alta'
-        ? <Alta catalogo={catalogo} user={session.user} onTerminar={() => setVista('cuenta')} />
-        : <MiCuenta catalogo={catalogo} user={session.user} onNueva={() => setVista('alta')} />}
+    <Marco usuario={session.user} onSalir={() => supabase.auth.signOut()} ancho={vista === 'recepcion'}
+      menu={rol && <nav className="menu">
+        <button className={vista === 'recepcion' ? 'activo' : ''} onClick={() => setVista('recepcion')}>Recepción</button>
+        <button className={vista !== 'recepcion' ? 'activo' : ''} onClick={() => setVista('cuenta')}>Mi cuenta</button>
+      </nav>}>
+      {vista === 'recepcion' && rol
+        ? <Recepcion catalogo={catalogo} user={session.user} />
+        : vista === 'alta'
+          ? <Alta catalogo={catalogo} user={session.user} onTerminar={() => setVista('cuenta')} />
+          : <MiCuenta catalogo={catalogo} user={session.user} onNueva={() => setVista('alta')} />}
     </Marco>
   )
 }
 
-function Marco({ children, usuario, onSalir }) {
+function Marco({ children, usuario, onSalir, menu, ancho }) {
   return (
     <div className="app">
       <header className="cabecera">
@@ -39,9 +57,10 @@ function Marco({ children, usuario, onSalir }) {
           <img src="/icon.svg" alt="" width="28" height="28" />
           <span>TeseraSport</span>
         </div>
+        {menu}
         {usuario && <button className="enlace claro" onClick={onSalir}>Salir</button>}
       </header>
-      <main className="contenido">{children}</main>
+      <main className={`contenido ${ancho ? 'ancho' : ''}`}>{children}</main>
     </div>
   )
 }
