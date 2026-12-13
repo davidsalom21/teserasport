@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { euros } from '../lib/catalogo'
+import { euros, fecha } from '../lib/catalogo'
+import Vincular from './Vincular'
 import Corregir from './Corregir'
 
 const ESTADOS = {
@@ -16,6 +17,8 @@ const ESTADOS = {
 export default function MiCuenta({ user, onNueva }) {
   const [persona, setPersona] = useState(null)
   const [solicitudes, setSolicitudes] = useState(null)
+  const [abonos, setAbonos] = useState([])
+  const [vinculando, setVinculando] = useState(false)
 
   const [version, setVersion] = useState(0)
   const recargar = () => setVersion(v => v + 1)
@@ -29,15 +32,30 @@ export default function MiCuenta({ user, onNueva }) {
         .select('*, productos(nombre, temporalidad), bonificaciones(nombre, codigo, documento_requerido)')
         .eq('persona_id', p.id).order('created_at', { ascending: false })
       setSolicitudes(data || [])
+      const { data: ab } = await supabase.from('abonos').select('*, productos(nombre, temporalidad)')
+        .eq('persona_id', p.id).neq('estado', 'baja').order('created_at', { ascending: false })
+      setAbonos(ab || [])
     })()
   }, [user.id, version])
 
   if (!solicitudes) return <p className="cargando">Cargando…</p>
+  if (vinculando) return <Vincular onHecho={() => { setVinculando(false); recargar() }} onCancelar={() => setVinculando(false)} />
 
-  if (!solicitudes.length) return (
+  if (!persona) return (
     <div className="vacio">
-      <h1>Hola{persona ? `, ${persona.nombre}` : ''}</h1>
-      <p className="entradilla">Todavía no has pedido ningún abono. Te llevará unos cinco minutos.</p>
+      <h1>Bienvenido</h1>
+      <p className="entradilla">¿Es la primera vez que te apuntas o ya eres abonado de la piscina?</p>
+      <div className="dos-botones">
+        <button className="boton" onClick={onNueva}>Es la primera vez</button>
+        <button className="boton secundario" onClick={() => setVinculando(true)}>Ya soy abonado</button>
+      </div>
+    </div>
+  )
+
+  if (!solicitudes.length && !abonos.length) return (
+    <div className="vacio">
+      <h1>Hola, {persona.nombre}</h1>
+      <p className="entradilla">Todavía no tienes ningún abono. Te llevará unos cinco minutos.</p>
       <button className="boton" onClick={onNueva}>Empezar mi alta</button>
     </div>
   )
@@ -45,7 +63,16 @@ export default function MiCuenta({ user, onNueva }) {
   return (
     <div>
       <h1>Hola, {persona.nombre}</h1>
-      <p className="entradilla">Estas son tus solicitudes.</p>
+      {abonos.map(a => (
+        <article key={a.id} className="tarjeta abono">
+          <span className="sobretitulo">Tu abono</span>
+          <div className="fila"><strong>{a.productos.nombre}</strong><span className="precio-peq">{euros(a.precio)}</span></div>
+          <p className="detalle">{a.productos.temporalidad}{a.packs.length ? ` · ${a.packs.join(', ')}` : ''}</p>
+          <p className="detalle">Pagado hasta el {fecha(a.fin_periodo)}{a.estado === 'activo' ? ' · se renueva solo' : ''}</p>
+          {a.estado === 'baja_solicitada' && <span className="etiqueta naranja">Baja solicitada: efecto el {fecha(a.baja_efecto)}</span>}
+        </article>
+      ))}
+      {solicitudes.length > 0 && <h2>Solicitudes</h2>}
       {solicitudes.map(s => {
         const [texto, color] = ESTADOS[s.estado]
         return (

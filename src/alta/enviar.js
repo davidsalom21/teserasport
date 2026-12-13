@@ -43,6 +43,6 @@ export async function enviarAlta({ catalogo, user, personaId, datos, producto, s
 
 function traducir(e) {
   if (e.code === '23505' && /documento/.test(e.message))
-    return new Error('Ya hay una ficha con ese DNI en la piscina. Pasa por recepción para vincularla a tu cuenta.')
+    return new Error('Ya hay una ficha con ese DNI en la piscina. Ve a «Mi cuenta» y pulsa «Ya soy abonado» para vincularla.')
   return new Error(e.message)
 }

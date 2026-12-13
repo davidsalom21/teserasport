@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
 import { euros } from '../lib/catalogo'
 import Ficha from './Ficha'
+import Abonados from './Abonados'
 
 const FILTROS = [
   { id: 'pendientes', nombre: 'Pendientes', estados: ['enviada', 'en_revision'] },
@@ -14,6 +15,19 @@ export const SELECT_SOLICITUD =
   '*, personas(*), productos(*), bonificaciones(*), documentos(*)'
 
 export default function Recepcion({ catalogo, user }) {
+  const [seccion, setSeccion] = useState('solicitudes')
+  return (
+    <div>
+      <div className="pestanas estrecho">
+        <button className={seccion === 'solicitudes' ? 'activa' : ''} onClick={() => setSeccion('solicitudes')}>Solicitudes</button>
+        <button className={seccion === 'abonados' ? 'activa' : ''} onClick={() => setSeccion('abonados')}>Abonados</button>
+      </div>
+      {seccion === 'solicitudes' ? <Solicitudes catalogo={catalogo} user={user} /> : <Abonados catalogo={catalogo} />}
+    </div>
+  )
+}
+
+function Solicitudes({ catalogo, user }) {
   const [filtro, setFiltro] = useState('pendientes')
   const [lista, setLista] = useState(null)
   const [cuentas, setCuentas] = useState({})

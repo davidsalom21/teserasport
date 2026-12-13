@@ -91,3 +91,14 @@ export function edadEn(fechaNacimiento, fecha = new Date()) {
 
 export const euros = n => n == null ? '—' :
   Number(n).toLocaleString('es-ES', { style: 'currency', currency: 'EUR' })
+
+// Último día pagado del periodo (igual que fin_periodo en la base de datos)
+export function finPeriodo(temporalidad, fecha = new Date()) {
+  const y = fecha.getFullYear(), m = fecha.getMonth() + 1
+  const d = (yy, mm, dd) => `${yy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`
+  if (temporalidad === 'mensual') return d(y, m, new Date(y, m, 0).getDate())
+  if (temporalidad === 'trimestral') return m <= 3 ? d(y, 3, 31) : m <= 7 ? d(y, 7, 31) : d(y, 12, 31)
+  return m >= 8 ? d(y + 1, 7, 31) : d(y, 7, 31)
+}
+
+export const fecha = f => f ? new Date(f + (f.length === 10 ? 'T12:00' : '')).toLocaleDateString('es-ES') : '—'

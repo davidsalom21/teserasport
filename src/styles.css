@@ -205,3 +205,16 @@ input:focus, select:focus { outline: 2px solid var(--agua); outline-offset: 0; b
 .boton.peligro { color: var(--rojo); border-color: #efc9bf; }
 textarea { font: inherit; font-size: 1rem; padding: 11px 12px; border: 1px solid var(--linea); border-radius: 10px; width: 100%; resize: vertical; }
 .corregir { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+
+/* Abonos y abonados */
+.dos-botones { display: flex; flex-direction: column; gap: 10px; max-width: 320px; margin: 16px auto 0; }
+.abono { border-left: 4px solid var(--agua); }
+.abono .fila { display: flex; justify-content: space-between; gap: 12px; margin-top: 4px; }
+.pestanas.estrecho { max-width: 360px; margin: 0 0 8px; }
+.tabla-fila.estatica:hover { border-color: var(--linea); }
+.col-producto > span { display: block; }
+.codigo { font-family: ui-monospace, Menlo, monospace; font-weight: 700; letter-spacing: .08em; }
+.codigo small { display: block; font-family: inherit; letter-spacing: 0; font-weight: 400; color: var(--suave); }
+.codigo.grande { font-size: 2rem; background: #fff; border: 1px dashed var(--tinta-2); border-radius: 12px; padding: 12px 20px; display: inline-block; }
+.nuevo-abonado .tarjeta h1 { font-size: 1.2rem; }
+.fila { display: flex; justify-content: space-between; gap: 12px; }
