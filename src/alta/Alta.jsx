@@ -70,6 +70,7 @@ export default function Alta({ catalogo, user, onTerminar }) {
       <div className="sello">✓</div>
       <h1>Solicitud enviada</h1>
       <p className="entradilla">Recepción la revisará. Te avisaremos por correo cuando puedas pasar a recoger tu pulsera con el DNI.</p>
+      <p className="nota">Te acabamos de enviar un correo de confirmación. Si no lo ves, revisa la carpeta de spam o «No deseado» y márcalo como «No es spam» para recibir bien los siguientes avisos.</p>
       <button className="boton" onClick={onTerminar}>Ver mis solicitudes</button>
     </div>
   )
