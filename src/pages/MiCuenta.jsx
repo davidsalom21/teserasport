@@ -17,7 +17,7 @@ const ESTADOS = {
   rechazada: ['Rechazada', 'rojo'],
   completada: ['Completada', 'verde'],
 }
-const TIPOS = { alta: 'Alta', baja: 'Baja', cambio: 'Cambio de abono', renovacion: 'Renovación', curso: 'Curso de natación', baja_curso: 'Baja de curso' }
+const TIPOS = { alta: 'Alta', baja: 'Baja', cambio: 'Cambio de abono', renovacion: 'Renovación', curso: 'Curso', baja_curso: 'Baja de curso' }
 const ABIERTAS = ['borrador', 'enviada', 'en_revision', 'requiere_correccion', 'aprobada']
 const hoy = new Date().toISOString().slice(0, 10)
 
@@ -106,13 +106,13 @@ export default function MiCuenta({ user, catalogo, onNueva, onCambio, onFamiliar
           <p>{actual.id === persona.id ? 'Todavía no tienes ningún abono.' : `${actual.nombre} todavía no tiene ningún abono.`}</p>
           <div className="dos-botones">
             <button className="boton" onClick={() => onNueva(actual)}>Hacerse abonado</button>
-            <button className="boton secundario" onClick={() => onCurso(actual)}>Apuntar a un curso de natación</button>
+            <button className="boton secundario" onClick={() => onCurso(actual)}>Apuntar a un curso o actividad</button>
           </div>
         </div>
       )}
       {susCursos.map(i => (
         <article key={i.id} className="tarjeta abono curso-card">
-          <span className="sobretitulo">{i.fecha_inicio > hoy ? `Curso · empieza el ${fecha(i.fecha_inicio)}` : 'Curso de natación'}</span>
+          <span className="sobretitulo">{i.fecha_inicio > hoy ? `Curso · empieza el ${fecha(i.fecha_inicio)}` : 'Curso'}</span>
           <div className="fila"><strong>{i.grupos.nivel}</strong><span className="precio-peq">{euros(i.precio)}</span></div>
           <p className="detalle">{grupoTexto(i.grupos)}</p>
           <p className="detalle">{i.grupos.temporalidad === 'trimestral' ? `Pagado hasta el ${fecha(i.fin_periodo)} · se renueva cada trimestre` : `Hasta el ${fecha(i.fin_periodo)}`}

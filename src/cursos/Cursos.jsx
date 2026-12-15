@@ -9,6 +9,7 @@ export default function Cursos({ catalogo, persona, onTerminar }) {
   const [grupos, setGrupos] = useState([])
   const [plazas, setPlazas] = useState({})
   const [temp, setTemp] = useState('trimestral')
+  const [elegido, setElegido] = useState(null)
   const [grupo, setGrupo] = useState(null)
   const [inicio, setInicio] = useState('ahora')
   const [precio, setPrecio] = useState(null)
@@ -24,7 +25,7 @@ export default function Cursos({ catalogo, persona, onTerminar }) {
   useEffect(() => {
     (async () => {
       const [c, g, p] = await Promise.all([
-        supabase.from('cursos').select('*').eq('temporada_id', catalogo.temporada.id),
+        supabase.from('cursos').select('*').eq('temporada_id', catalogo.temporada.id).order('orden'),
         supabase.from('grupos').select('*').eq('temporada_id', catalogo.temporada.id).eq('activo', true).order('hora_inicio'),
         supabase.rpc('plazas_grupos', { p_centro: catalogo.centro.id }),
       ])
@@ -33,9 +34,15 @@ export default function Cursos({ catalogo, persona, onTerminar }) {
     })()
   }, [])
 
-  const curso = useMemo(() => cursos?.find(c =>
-    meses != null && (c.edad_min_meses == null || meses >= c.edad_min_meses) && (c.edad_max_meses == null || meses <= c.edad_max_meses)), [cursos, meses])
-  const suyos = grupos.filter(g => g.curso_id === curso?.id && g.temporalidad === temp)
+  // Cursos de su edad que tienen algún grupo abierto (un adulto puede elegir entre varias actividades)
+  const posibles = useMemo(() => (cursos || []).filter(c =>
+    meses != null && (c.edad_min_meses == null || meses >= c.edad_min_meses) && (c.edad_max_meses == null || meses <= c.edad_max_meses)
+    && grupos.some(g => g.curso_id === c.id)), [cursos, grupos, meses])
+  const curso = posibles.find(c => c.id === elegido) || (posibles.length === 1 ? posibles[0] : null)
+  const temporalidades = [...new Set(grupos.filter(g => g.curso_id === curso?.id).map(g => g.temporalidad))]
+  const tempActual = temporalidades.includes(temp) ? temp : temporalidades[0]
+  const suyos = grupos.filter(g => g.curso_id === curso?.id && g.temporalidad === tempActual)
+  const infantil = curso && curso.edad_max_meses != null
   const niveles = [...new Set(suyos.map(g => g.nivel))]
 
   useEffect(() => {
@@ -80,16 +87,22 @@ export default function Cursos({ catalogo, persona, onTerminar }) {
       <button className="enlace" onClick={onTerminar}>← Volver</button>
       <h1>Cursos para {persona.nombre}</h1>
       {meses == null && <p className="aviso naranja">Falta la fecha de nacimiento de {persona.nombre}. Hace falta para saber a qué curso le toca.</p>}
-      {meses != null && !curso && <p className="aviso naranja">Con {edadTexto(meses)} a 1 de octubre no hay cursos infantiles para su edad. Los cursos de adultos llegarán más adelante.</p>}
+      {meses != null && !posibles.length && <p className="aviso naranja">Con {edadTexto(meses)} a 1 de octubre no hay cursos para su edad.</p>}
+      {posibles.length > 1 && <>
+        <p className="entradilla">¿Qué actividad quieres?</p>
+        <div className="familia">
+          {posibles.map(c => <button key={c.id} className={curso?.id === c.id ? 'activo' : ''} onClick={() => { setElegido(c.id); setGrupo(null) }}>{c.nombre}</button>)}
+        </div>
+      </>}
 
       {curso && <>
-        <p className="entradilla"><strong>{curso.nombre}</strong> · {edadTexto(meses)} a 1 de octubre. {curso.descripcion}</p>
+        <p className="entradilla"><strong>{curso.nombre}</strong>{infantil ? ` · ${edadTexto(meses)} a 1 de octubre` : ''}. {curso.descripcion}</p>
 
-        <div className="pestanas estrecho">
-          <button className={temp === 'trimestral' ? 'activa' : ''} onClick={() => { setTemp('trimestral'); setGrupo(null) }}>2 días · trimestral</button>
-          <button className={temp === 'anual' ? 'activa' : ''} onClick={() => { setTemp('anual'); setGrupo(null) }}>1 día · anual</button>
-        </div>
-        <p className="nota">{temp === 'trimestral'
+        {temporalidades.length > 1 && <div className="pestanas estrecho">
+          <button className={tempActual === 'trimestral' ? 'activa' : ''} onClick={() => { setTemp('trimestral'); setGrupo(null) }}>2 días · trimestral</button>
+          <button className={tempActual === 'anual' ? 'activa' : ''} onClick={() => { setTemp('anual'); setGrupo(null) }}>1 día · anual</button>
+        </div>}
+        <p className="nota">{tempActual === 'trimestral'
           ? 'Se renueva solo cada trimestre (octubre–diciembre, enero–marzo, abril–junio). Para no renovar hay que avisar antes del día 15 del último mes.'
           : 'De octubre a junio. Si se empieza después de enero, se paga por trimestres.'}</p>
 
@@ -111,8 +124,8 @@ export default function Cursos({ catalogo, persona, onTerminar }) {
             </div>
           </section>
         ))}
-        {!suyos.length && <p className="nota">No hay grupos de este tipo para su edad.</p>}
-        <p className="nota">¿No sabes qué nivel elegir? Escoge el más bajo: el monitor lo ajustará en las primeras clases.</p>
+        {!suyos.length && <p className="nota">No hay grupos de este tipo.</p>}
+        {niveles.length > 1 && <p className="nota">¿No sabes qué nivel elegir? Escoge el más bajo: el monitor lo ajustará en las primeras clases.</p>}
       </>}
 
       {grupo && (
@@ -134,7 +147,7 @@ export default function Cursos({ catalogo, persona, onTerminar }) {
           </>}
           {error && <p className="aviso error">{error}</p>}
           <button className="boton" disabled={!precio || enviando} onClick={inscribir}>{enviando ? 'Enviando…' : `Inscribir a ${persona.nombre}`}</button>
-          <p className="nota">La plaza queda reservada cuando se paga en recepción.</p>
+          <p className="nota">Cuando recepción la apruebe, tendrás unos días para pasar a pagar; si no, la plaza queda libre.</p>
         </div>
       )}
       {!grupo && error && <p className="aviso error">{error}</p>}

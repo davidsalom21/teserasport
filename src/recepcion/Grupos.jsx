@@ -9,17 +9,29 @@ export default function Grupos({ catalogo }) {
   const [abierto, setAbierto] = useState(null)
   const [detalle, setDetalle] = useState({ alumnos: [], espera: [] })
   const [filtro, setFiltro] = useState('')
+  const [tipo, setTipo] = useState('todos')
+  const [editando, setEditando] = useState(null)
+  const [version, setVersion] = useState(0)
 
   useEffect(() => {
     (async () => {
       const [g, p] = await Promise.all([
-        supabase.from('grupos').select('*, cursos(nombre)').eq('temporada_id', catalogo.temporada.id).order('nivel').order('hora_inicio'),
+        supabase.from('grupos').select('*, cursos(nombre, orden)').eq('temporada_id', catalogo.temporada.id).order('nivel').order('hora_inicio'),
         supabase.rpc('plazas_grupos', { p_centro: catalogo.centro.id }),
       ])
       setGrupos(g.data || [])
       setPlazas(Object.fromEntries((p.data || []).map(x => [x.grupo_id, x])))
     })()
-  }, [])
+  }, [version])
+
+  async function guardar(g) {
+    const { error } = await supabase.from('grupos').update({
+      plazas: Number(editando.plazas), hora_inicio: editando.hora_inicio, hora_fin: editando.hora_fin,
+      monitor: editando.monitor || null, activo: editando.activo,
+    }).eq('id', g.id).select('id').single()
+    if (error) return alert(error.code === 'PGRST116' ? 'Solo un administrador del centro puede cambiar los grupos.' : error.message)
+    setEditando(null); setVersion(v => v + 1)
+  }
 
   async function abrir(g) {
     if (abierto === g.id) return setAbierto(null)
@@ -33,11 +45,17 @@ export default function Grupos({ catalogo }) {
 
   if (!grupos) return <p className="cargando">Cargando…</p>
   const q = filtro.toLowerCase()
-  const visibles = grupos.filter(g => !q || `${g.nivel} ${g.codigo} ${g.monitor} ${g.dias.join(' ')}`.toLowerCase().includes(q))
+  const tipos = [...new Map(grupos.map(g => [g.curso_id, g.cursos])).entries()].sort((a, b) => a[1].orden - b[1].orden)
+  const visibles = grupos.filter(g => (tipo === 'todos' || g.curso_id === tipo)
+    && (!q || `${g.nivel} ${g.codigo} ${g.monitor} ${g.dias.join(' ')}`.toLowerCase().includes(q)))
 
   return (
     <div>
       <h1>Grupos</h1>
+      <div className="filtros">
+        <button className={tipo === 'todos' ? 'activo' : ''} onClick={() => setTipo('todos')}>Todos</button>
+        {tipos.map(([id, c]) => <button key={id} className={tipo === id ? 'activo' : ''} onClick={() => setTipo(id)}>{c.nombre}</button>)}
+      </div>
       <input className="buscador" placeholder="Buscar por nivel, código, monitor o día" value={filtro} onChange={e => setFiltro(e.target.value)} />
       <div className="tabla">
         {visibles.map(g => {
@@ -46,13 +64,26 @@ export default function Grupos({ catalogo }) {
           return (
             <div key={g.id}>
               <button className="tabla-fila" onClick={() => abrir(g)}>
-                <span className="col-nombre"><strong>{g.nivel}</strong><small>{g.codigo} · {g.monitor}</small></span>
+                <span className="col-nombre"><strong>{g.nivel}</strong><small>{g.codigo}{g.monitor ? ` · ${g.monitor}` : ''}</small></span>
                 <span className="col-producto">{grupoTexto(g)}<small>{g.temporalidad}</small></span>
-                <span className="col-extra">{p.en_espera > 0 && <span className="etiqueta naranja">{p.en_espera} en espera</span>}</span>
+                <span className="col-extra">{!g.activo && <span className="etiqueta rojo">Oculto</span>}{p.en_espera > 0 && <span className="etiqueta naranja">{p.en_espera} en espera</span>}</span>
                 <strong className={`col-precio ${lleno ? 'rojo' : ''}`}>{p.ocupadas}/{g.plazas}</strong>
               </button>
               {abierto === g.id && (
                 <div className="tarjeta detalle-grupo">
+                  {editando?.id === g.id ? (
+                    <div className="editar-grupo">
+                      <label>Plazas<input type="number" min="0" value={editando.plazas} onChange={e => setEditando({ ...editando, plazas: e.target.value })} /></label>
+                      <label>Empieza<input type="time" value={editando.hora_inicio.slice(0, 5)} onChange={e => setEditando({ ...editando, hora_inicio: e.target.value })} /></label>
+                      <label>Acaba<input type="time" value={editando.hora_fin.slice(0, 5)} onChange={e => setEditando({ ...editando, hora_fin: e.target.value })} /></label>
+                      <label>Monitor<input value={editando.monitor || ''} onChange={e => setEditando({ ...editando, monitor: e.target.value })} /></label>
+                      <label className="check"><input type="checkbox" checked={editando.activo} onChange={e => setEditando({ ...editando, activo: e.target.checked })} /> Visible para apuntarse online</label>
+                      <div className="acciones">
+                        <button className="boton" onClick={() => guardar(g)}>Guardar</button>
+                        <button className="boton secundario" onClick={() => setEditando(null)}>Cancelar</button>
+                      </div>
+                    </div>
+                  ) : <button className="enlace" onClick={() => setEditando({ ...g })}>Editar plazas, horario o monitor</button>}
                   <h2>Alumnos ({detalle.alumnos.length})</h2>
                   {!detalle.alumnos.length && <p className="nota">Todavía no hay inscripciones en TeseraSport para este grupo.</p>}
                   {detalle.alumnos.map(i => <p key={i.id} className="detalle">{i.personas.nombre} {i.personas.apellido1} · {i.personas.telefono || ''}{i.estado === 'baja_solicitada' ? ` · baja el ${new Date(i.baja_efecto + 'T12:00').toLocaleDateString('es-ES')}` : ''}</p>)}

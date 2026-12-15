@@ -1,0 +1,5 @@
+-- Actividades de adultos (cuadrante "1er trimestre 26-27", hojas L-X y M-J).
+--   cursos.orden; cursos nuevos: adultos, terapeutica, aquagym, aquafitness (desde 14 años, 168 meses)
+--   Tarifas de la ordenanza (5. Cursos adultos, 6. Natación terapéutica, 7. Aquaeróbic), sin tarifa de hermano.
+--   16 grupos con código del cuadrante (6762…7195). Plazas y hora de fin PROVISIONALES (45 min): se editan en Recepción > Grupos.
+--   Aquafitness (7195) queda oculto (activo=false) hasta tener su tarifa.

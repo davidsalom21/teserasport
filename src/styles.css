@@ -253,3 +253,7 @@ label.tarjeta { margin: 12px 0; }
 .col-precio.rojo { color: var(--rojo); }
 .detalle-grupo { margin-top: -4px; }
 .pestanas.estrecho { max-width: 480px; }
+.editar-grupo { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px 12px; margin-bottom: 12px; }
+.editar-grupo .acciones, .editar-grupo .check { grid-column: 1 / -1; }
+.editar-grupo .check { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; text-align: left; gap: 8px; }
+.editar-grupo .check input { width: auto; }
