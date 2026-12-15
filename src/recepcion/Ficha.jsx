@@ -3,6 +3,7 @@ import { supabase, avisar } from '../lib/supabase'
 import { euros, edadEn, MODALIDADES } from '../lib/catalogo'
 import { etiquetasTrainingym } from '../lib/etiquetas'
 import { SELECT_SOLICITUD } from './Recepcion'
+import { grupoTexto } from '../lib/cursos'
 
 const ESTADO = {
   enviada: 'Enviada', en_revision: 'En revisión', requiere_correccion: 'Esperando corrección',
@@ -102,6 +103,17 @@ export default function Ficha({ id, user, onVolver }) {
                 o dejarla para el siguiente.</p>}
             </section>
           )}
+          {s.tipo === 'curso' && s.grupo && (
+            <section className="tarjeta resumen">
+              <h2>Curso</h2>
+              <Fila k="Grupo" v={`${s.grupo.nivel} · ${s.grupo.codigo}`} />
+              <Fila k="Horario" v={grupoTexto(s.grupo)} />
+              <Fila k="Monitor" v={s.grupo.monitor || '—'} />
+              <Fila k="Empieza" v={f(s.inicio_curso)} />
+              <Fila k="Tarifa" v={s.tarifa === 'hermano' ? 'Hermano' : s.tarifa === 'abonado' ? 'Abonado (−30 %)' : 'General'} />
+              <div className="fila total"><span>A cobrar ahora</span><strong>{euros(s.precio)}</strong></div>
+            </section>
+          )}
           {s.productos && (
           <section className="tarjeta resumen">
             <h2>{s.tipo === 'cambio' ? 'Abono nuevo' : 'Abono'}</h2>
@@ -147,10 +159,10 @@ export default function Ficha({ id, user, onVolver }) {
 
       {['en_revision', 'enviada'].includes(s.estado) && !accion && (
         <div className="acciones">
-          {s.tipo === 'alta' && <button className="boton" disabled={ocupado} onClick={() => cambiar('aprobada', { motivo_correccion: null }, 'validado')}>
+          {['alta', 'curso'].includes(s.tipo) && <button className="boton" disabled={ocupado} onClick={() => cambiar('aprobada', { motivo_correccion: null }, 'validado')}>
             Aprobar
           </button>}
-          {s.tipo !== 'alta' && s.fuera_plazo && <>
+          {['baja', 'cambio'].includes(s.tipo) && s.fuera_plazo && <>
             <button className="boton" disabled={ocupado}
               onClick={() => cambiar('completada', { motivo_correccion: null, fecha_efecto: fechaAceptando, fuera_plazo: false }, 'validado')}>
               {s.tipo === 'baja' ? 'Dar margen' : 'Aplicar ya'}: hasta el {f(fechaAceptando)}
@@ -159,7 +171,7 @@ export default function Ficha({ id, user, onVolver }) {
               Siguiente periodo: hasta el {f(s.fecha_efecto)}
             </button>
           </>}
-          {s.tipo !== 'alta' && !s.fuera_plazo &&
+          {['baja', 'cambio'].includes(s.tipo) && !s.fuera_plazo &&
             <button className="boton" disabled={ocupado} onClick={() => cambiar('completada', { motivo_correccion: null }, 'validado')}>
               {s.tipo === 'baja' ? 'Confirmar baja' : 'Aplicar cambio'}
             </button>}
@@ -188,7 +200,7 @@ export default function Ficha({ id, user, onVolver }) {
 
       {s.estado === 'aprobada' && (
         <div className="acciones">
-          <button className="boton" disabled={ocupado} onClick={() => cambiar('completada')}>Cobrado y pulsera entregada</button>
+          <button className="boton" disabled={ocupado} onClick={() => cambiar('completada')}>{s.tipo === 'curso' ? 'Cobrado: plaza confirmada' : 'Cobrado y pulsera entregada'}</button>
         </div>
       )}
     </div>

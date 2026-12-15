@@ -25,7 +25,10 @@ const dia = (f: string) => { const d = new Date(f + 'T12:00'); d.setDate(d.getDa
 function mensaje(estado: string, s: any, centro: string) {
   const motivo = s.motivo_correccion ? `<p style="background:#fdf0e1;padding:12px;border-radius:8px">${esc(s.motivo_correccion)}</p>` : ''
   const actual = s.abono ? `${s.abono.productos.nombre} (${s.abono.productos.temporalidad})` : ''
-  const nuevo = s.productos ? `${s.productos.nombre} (${s.productos.temporalidad})` : ''
+  const DIAS: Record<string, string> = { lunes: 'lunes', martes: 'martes', miercoles: 'miércoles', jueves: 'jueves', viernes: 'viernes', sabado: 'sábado' }
+  const nuevo = s.tipo === 'curso' && s.grupo
+    ? `curso ${s.grupo.nivel} (${s.grupo.dias.map((d: string) => DIAS[d] || d).join(' y ')} a las ${s.grupo.hora_inicio.slice(0, 5)}) para ${s.personas.nombre}`
+    : s.productos ? `${s.productos.nombre} (${s.productos.temporalidad})` : ''
   const ref = s.id.slice(0, 8).toUpperCase()
 
   if (s.tipo === 'baja') switch (estado) {
@@ -56,7 +59,18 @@ function mensaje(estado: string, s: any, centro: string) {
     }
   }
 
-  const abono = s.tipo === 'alta' ? nuevo : s.tipo === 'cambio' ? `cambio a ${nuevo}` : `baja de ${actual}`
+  if (s.tipo === 'curso' && estado === 'aprobada') return {
+    asunto: 'Inscripción al curso aprobada',
+    cuerpo: `<p>La inscripción al <strong>${esc(nuevo)}</strong> está aprobada.</p>
+             <p>Pasa por recepción a pagar ${euros(s.precio)}. La plaza queda reservada cuando se paga.</p>
+             <p>Empieza el ${fecha(s.inicio_curso)}.</p>`,
+  }
+  if (s.tipo === 'curso' && estado === 'completada') return {
+    asunto: 'Plaza confirmada',
+    cuerpo: `<p>La plaza en el <strong>${esc(nuevo)}</strong> está confirmada. ¡Nos vemos en el agua el ${fecha(s.inicio_curso)}!</p>`,
+  }
+
+  const abono = s.tipo === 'alta' || s.tipo === 'curso' ? nuevo : s.tipo === 'cambio' ? `cambio a ${nuevo}` : `baja de ${actual}`
   switch (estado) {
     case 'enviada': return {
       asunto: 'Hemos recibido tu solicitud',
@@ -105,7 +119,7 @@ Deno.serve(async req => {
 
     const admin = createClient(URL, SERVICE)
     const { data: s } = await admin.from('solicitudes')
-      .select('*, personas(*), productos(nombre, temporalidad), centros(nombre), abono:abonos!solicitudes_abono_id_fkey(fin_periodo, productos(nombre, temporalidad))').eq('id', solicitud_id).single()
+      .select('*, personas(*), productos(nombre, temporalidad), centros(nombre), abono:abonos!solicitudes_abono_id_fkey(fin_periodo, productos(nombre, temporalidad)), grupo:grupos(nivel, codigo, dias, hora_inicio)').eq('id', solicitud_id).single()
     if (!s) return json({ error: 'No existe' }, 404)
 
     const { data: staff } = await admin.from('personal_centro').select('rol')

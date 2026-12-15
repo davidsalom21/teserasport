@@ -1,0 +1,12 @@
+-- TeseraSport · Migraciones 016–018: cursos de natación (aplicadas el 15/12/2026)
+-- tipo_solicitud + 'curso'. Tablas: cursos (edad a 1 de octubre en meses), cursos_tarifas (general y hermano
+-- por temporalidad y sesiones, de la ordenanza), grupos (51 grupos importados de AquaCurs), inscripciones,
+-- lista_espera. solicitudes.grupo_id, tarifa, inicio_curso.
+-- fin_periodo_curso: trimestres oct–dic, ene–mar, abr–jun; anual hasta el 30 de junio.
+-- plazas_grupos(centro): plazas, ocupadas (inscripciones + solicitudes en marcha), libres, en espera.
+-- precio_curso(grupo, persona, inicio): tarifa general, hermano (otro de la familia con curso) o abonado
+--   (30 % si su abono dura al menos lo mismo); no acumulables. Proporcional si quedan menos de 3 meses del
+--   trimestre; anual empezado después de enero → tarifa trimestral de 1 sesión.
+-- privado.validar_curso: edad, duplicados, plazas y precio en el servidor.
+-- privado.crear_abono: al completar una solicitud de curso crea la inscripción y la saca de la lista de espera.
+-- privado.tarea_diaria: también renueva cursos trimestrales y los cierra el 30 de junio.

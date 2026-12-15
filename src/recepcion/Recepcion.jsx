@@ -3,6 +3,8 @@ import { supabase } from '../lib/supabase'
 import { euros } from '../lib/catalogo'
 import Ficha from './Ficha'
 import Abonados from './Abonados'
+import Grupos from './Grupos'
+import { grupoTexto } from '../lib/cursos'
 
 const FILTROS = [
   { id: 'pendientes', nombre: 'Pendientes', estados: ['enviada', 'en_revision'] },
@@ -12,8 +14,8 @@ const FILTROS = [
 ]
 
 export const SELECT_SOLICITUD =
-  '*, personas(*), productos(*), bonificaciones(*), documentos(*), abono:abonos!solicitudes_abono_id_fkey(*, productos(*))'
-const TIPO = { alta: 'Alta', baja: 'Baja', cambio: 'Cambio', renovacion: 'Renovación' }
+  '*, personas(*), productos(*), bonificaciones(*), documentos(*), abono:abonos!solicitudes_abono_id_fkey(*, productos(*)), grupo:grupos(*)'
+const TIPO = { alta: 'Alta', baja: 'Baja', cambio: 'Cambio', renovacion: 'Renovación', curso: 'Curso' }
 
 export default function Recepcion({ catalogo, user }) {
   const [seccion, setSeccion] = useState('solicitudes')
@@ -22,8 +24,10 @@ export default function Recepcion({ catalogo, user }) {
       <div className="pestanas estrecho">
         <button className={seccion === 'solicitudes' ? 'activa' : ''} onClick={() => setSeccion('solicitudes')}>Solicitudes</button>
         <button className={seccion === 'abonados' ? 'activa' : ''} onClick={() => setSeccion('abonados')}>Abonados</button>
+        <button className={seccion === 'grupos' ? 'activa' : ''} onClick={() => setSeccion('grupos')}>Grupos</button>
       </div>
-      {seccion === 'solicitudes' ? <Solicitudes catalogo={catalogo} user={user} /> : <Abonados catalogo={catalogo} />}
+      {seccion === 'solicitudes' ? <Solicitudes catalogo={catalogo} user={user} />
+        : seccion === 'abonados' ? <Abonados catalogo={catalogo} /> : <Grupos catalogo={catalogo} />}
     </div>
   )
 }
@@ -82,8 +86,8 @@ function Solicitudes({ catalogo, user }) {
               </span>
               <span className="col-producto">
                 <span className={`tipo ${s.tipo}`}>{TIPO[s.tipo]}</span>{' '}
-                {s.tipo === 'baja' ? s.abono?.productos.nombre : s.productos?.nombre}
-                <small>{s.tipo === 'baja'
+                {s.tipo === 'baja' ? s.abono?.productos.nombre : s.tipo === 'curso' ? `${s.grupo?.nivel} · ${s.grupo?.codigo}` : s.productos?.nombre}
+                <small>{s.tipo === 'curso' ? `${grupoTexto(s.grupo)} · desde ${new Date(s.inicio_curso + 'T12:00').toLocaleDateString('es-ES')}` : s.tipo === 'baja'
                   ? `Último día ${new Date(s.fecha_efecto + 'T12:00').toLocaleDateString('es-ES')}${s.fuera_plazo ? ' · FUERA DE PLAZO' : ''}`
                   : `${s.productos?.temporalidad}${s.packs.length ? ` · ${s.packs.join(', ')}` : ''}`}</small>
               </span>

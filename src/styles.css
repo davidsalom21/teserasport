@@ -240,3 +240,16 @@ details.tarjeta ul { padding-left: 18px; }
 .vacio-peq { text-align: center; }
 .vacio-peq .boton { margin-top: 6px; }
 label.tarjeta { margin: 12px 0; }
+
+/* Cursos */
+.grupos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.grupo { display: flex; flex-direction: column; gap: 3px; text-align: left; background: #fff; border: 1px solid var(--linea); border-radius: 12px; padding: 12px; color: var(--tinta); }
+.grupo small { color: var(--agua-osc); font-size: .8rem; }
+.grupo.activo { border: 2px solid var(--tinta); padding: 11px; }
+.grupo.lleno { opacity: .7; cursor: default; }
+.grupo.lleno small { color: var(--rojo); }
+.grupo .enlace { font-size: .8rem; text-align: left; }
+.curso-card { border-left: 4px solid var(--naranja); }
+.col-precio.rojo { color: var(--rojo); }
+.detalle-grupo { margin-top: -4px; }
+.pestanas.estrecho { max-width: 480px; }

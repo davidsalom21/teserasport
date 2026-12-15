@@ -5,6 +5,7 @@ import Acceso from './pages/Acceso'
 import MiCuenta from './pages/MiCuenta'
 import Alta from './alta/Alta'
 import Recepcion from './recepcion/Recepcion'
+import Cursos from './cursos/Cursos'
 
 export default function App() {
   const [session, setSession] = useState(undefined)
@@ -44,6 +45,8 @@ export default function App() {
       </nav>}>
       {vista === 'recepcion' && rol
         ? <Recepcion catalogo={catalogo} user={session.user} />
+        : vista === 'curso'
+          ? <Cursos catalogo={catalogo} persona={para} onTerminar={() => setVista('cuenta')} />
         : ['alta', 'cambio', 'familiar'].includes(vista)
           ? <Alta key={vista} catalogo={catalogo} user={session.user} cambio={vista === 'cambio' ? cambio : null}
               para={vista === 'alta' ? para : null} familiar={vista === 'familiar'}
@@ -51,6 +54,7 @@ export default function App() {
           : <MiCuenta catalogo={catalogo} user={session.user}
               onNueva={p => { setPara(p); setVista('alta') }}
               onFamiliar={() => setVista('familiar')}
+              onCurso={p => { setPara(p); setVista('curso') }}
               onCambio={a => { setCambio(a); setVista('cambio') }} />}
     </Marco>
   )
