@@ -1,5 +1,6 @@
 // Envía al usuario un correo cuando su solicitud cambia de estado.
 // La llama la app después de cada cambio; solo envía una vez por estado.
+// Con { pendientes: true } (lo llama la tarea nocturna) envía los avisos de reservas caducadas.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
 const URL = Deno.env.get('SUPABASE_URL')!
@@ -30,6 +31,15 @@ function mensaje(estado: string, s: any, centro: string) {
     ? `curso ${s.grupo.nivel} (${s.grupo.dias.map((d: string) => DIAS[d] || d).join(' y ')} a las ${s.grupo.hora_inicio.slice(0, 5)}) para ${s.personas.nombre}`
     : s.productos ? `${s.productos.nombre} (${s.productos.temporalidad})` : ''
   const ref = s.id.slice(0, 8).toUpperCase()
+  const plazo = s.reserva_hasta
+    ? `<p style="background:#e3f6f3;padding:12px;border-radius:8px">Tienes la plaza reservada <strong>hasta el ${fecha(s.reserva_hasta)}</strong>. Si no pasas antes, la solicitud se anulará y la plaza quedará libre.</p>`
+    : ''
+
+  if (estado === 'rechazada' && s.caducada) return {
+    asunto: 'Solicitud anulada: no se ha pagado a tiempo',
+    cuerpo: `<p>Tu solicitud de <strong>${esc(nuevo)}</strong> se ha anulado porque no se ha pagado ni recogido la pulsera antes del ${fecha(s.reserva_hasta)}.</p>
+             <p>La plaza ha quedado libre. Si todavía te interesa, puedes volver a pedirla desde tu cuenta.</p>`,
+  }
 
   if (s.tipo === 'baja') switch (estado) {
     case 'enviada': return {
@@ -62,7 +72,7 @@ function mensaje(estado: string, s: any, centro: string) {
   if (s.tipo === 'curso' && estado === 'aprobada') return {
     asunto: 'Inscripción al curso aprobada',
     cuerpo: `<p>La inscripción al <strong>${esc(nuevo)}</strong> está aprobada.</p>
-             <p>Pasa por recepción a pagar ${euros(s.precio)}. La plaza queda reservada cuando se paga.</p>
+             <p>Pasa por recepción a pagar ${euros(s.precio)}.</p>${plazo}
              <p>Empieza el ${fecha(s.inicio_curso)}.</p>`,
   }
   if (s.tipo === 'curso' && estado === 'completada') return {
@@ -81,7 +91,7 @@ function mensaje(estado: string, s: any, centro: string) {
       asunto: 'Tu solicitud está aprobada',
       cuerpo: `<p>Tu solicitud de <strong>${esc(abono)}</strong> está aprobada.</p>
                <p>Pasa por recepción con tu DNI: pagas ${euros(s.precio)} con tarjeta o domiciliación y te damos la pulsera.</p>
-               <p>La plaza queda reservada cuando se paga.</p>`,
+               ${plazo}`,
     }
     case 'requiere_correccion': return {
       asunto: 'Tienes que corregir tu solicitud',
@@ -109,46 +119,60 @@ function plantilla(nombre: string, cuerpo: string, centro: string) {
     </div></div>`
 }
 
+const SELECT = '*, personas(*), productos(nombre, temporalidad), centros(nombre), abono:abonos!solicitudes_abono_id_fkey(fin_periodo, productos(nombre, temporalidad)), grupo:grupos(nivel, codigo, dias, hora_inicio)'
+
+async function enviar(admin: any, s: any) {
+  if (s.aviso_estado === s.estado) return { enviado: false, motivo: 'ya avisado' }
+  const m = mensaje(s.estado, s, s.centros.nombre)
+  if (!m) return { enviado: false, motivo: 'estado sin aviso' }
+  const p = s.personas
+  const para = [...new Set([p.email, p.resp_email].filter(Boolean))]
+  if (!para.length) return { enviado: false, motivo: 'sin correo' }
+  if (!RESEND) return { enviado: false, motivo: 'falta RESEND_API_KEY' }
+  const r = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${RESEND}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      from: REMITENTE, to: para, subject: m.asunto,
+      html: plantilla(p.nombre, m.cuerpo, s.centros.nombre),
+      // Versión solo texto: los filtros de correo desconfían de los mensajes que solo llevan HTML
+      text: texto(`Hola, ${p.nombre}:\n\n${m.cuerpo}\n\nVer mi solicitud: ${WEB}\n\n${s.centros.nombre}`),
+    }),
+  })
+  if (!r.ok) return { enviado: false, motivo: await r.text() }
+  await admin.from('solicitudes').update({ aviso_estado: s.estado, aviso_at: new Date().toISOString() }).eq('id', s.id)
+  return { enviado: true }
+}
+
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   try {
-    const { solicitud_id } = await req.json()
+    const body = await req.json()
+    const admin = createClient(URL, SERVICE)
+
+    // Avisos de reservas caducadas. No necesita sesión: solo envía lo que ya toca enviar, una vez.
+    if (body.pendientes) {
+      const { data } = await admin.from('solicitudes').select(SELECT)
+        .eq('estado', 'rechazada').eq('caducada', true).or('aviso_estado.is.null,aviso_estado.neq.rechazada').limit(100)
+      let enviados = 0
+      for (const s of data ?? []) if ((await enviar(admin, s)).enviado) enviados++
+      return json({ enviados, pendientes: (data ?? []).length })
+    }
+
+    const { solicitud_id } = body
     const usuario = createClient(URL, ANON, { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } })
     const { data: { user } } = await usuario.auth.getUser()
     if (!user) return json({ error: 'Sin sesión' }, 401)
 
-    const admin = createClient(URL, SERVICE)
-    const { data: s } = await admin.from('solicitudes')
-      .select('*, personas(*), productos(nombre, temporalidad), centros(nombre), abono:abonos!solicitudes_abono_id_fkey(fin_periodo, productos(nombre, temporalidad)), grupo:grupos(nivel, codigo, dias, hora_inicio)').eq('id', solicitud_id).single()
+    const { data: s } = await admin.from('solicitudes').select(SELECT).eq('id', solicitud_id).single()
     if (!s) return json({ error: 'No existe' }, 404)
 
     const { data: staff } = await admin.from('personal_centro').select('rol')
       .eq('user_id', user.id).eq('centro_id', s.centro_id).maybeSingle()
     if (!staff && s.personas.auth_user_id !== user.id && s.personas.gestionada_por !== user.id) return json({ error: 'No autorizado' }, 403)
 
-    if (s.aviso_estado === s.estado) return json({ enviado: false, motivo: 'ya avisado' })
-    const m = mensaje(s.estado, s, s.centros.nombre)
-    if (!m) return json({ enviado: false, motivo: 'estado sin aviso' })
-
-    const p = s.personas
-    const para = [...new Set([p.email, p.resp_email].filter(Boolean))]
-    if (!para.length) return json({ enviado: false, motivo: 'sin correo' })
-    if (!RESEND) return json({ enviado: false, motivo: 'falta RESEND_API_KEY' })
-
-    const r = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${RESEND}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        from: REMITENTE, to: para, subject: m.asunto,
-        html: plantilla(p.nombre, m.cuerpo, s.centros.nombre),
-        // Versión solo texto: los filtros de correo desconfían de los mensajes que solo llevan HTML
-        text: texto(`Hola, ${p.nombre}:\n\n${m.cuerpo}\n\nVer mi solicitud: ${WEB}\n\n${s.centros.nombre}`),
-      }),
-    })
-    if (!r.ok) return json({ enviado: false, motivo: await r.text() }, 502)
-
-    await admin.from('solicitudes').update({ aviso_estado: s.estado, aviso_at: new Date().toISOString() }).eq('id', s.id)
-    return json({ enviado: true })
+    const r = await enviar(admin, s)
+    return json(r)
   } catch (e) {
     return json({ error: String(e) }, 500)
   }

@@ -154,15 +154,17 @@ export default function MiCuenta({ user, catalogo, onNueva, onCambio, onFamiliar
                 : s.tipo === 'curso' ? `${s.grupo ? grupoTexto(s.grupo) : ''} · empieza el ${fecha(s.inicio_curso)}`
                 : `${s.productos?.temporalidad}${s.packs.length ? ` · ${s.packs.join(', ')}` : ''}${s.bonificaciones ? ` · ${s.bonificaciones.nombre}` : ''}`}
             </p>
-            <span className={`etiqueta ${color}`}>{s.tipo !== 'alta' && s.estado === 'completada' ? 'Confirmada' : texto}</span>
+            <span className={`etiqueta ${color}`}>{s.caducada ? 'Anulada: no se pagó a tiempo' : s.tipo !== 'alta' && s.estado === 'completada' ? 'Confirmada' : texto}</span>
             {s.estado === 'requiere_correccion' && <>
               {s.motivo_correccion && <p className="aviso naranja">{s.motivo_correccion}</p>}
               <Corregir solicitud={s} user={user} persona={persona} onHecho={recargar} />
             </>}
-            {s.tipo === 'curso' && s.estado === 'aprobada' &&
-              <p className="detalle">Pasa por recepción a formalizar el pago: la plaza queda reservada al pagar.</p>}
-            {s.tipo === 'alta' && s.estado === 'aprobada' &&
-              <p className="detalle">Trae tu DNI. En recepción te cobran y te dan la pulsera.</p>}
+            {s.estado === 'aprobada' && <p className="detalle">
+              {s.tipo === 'curso' ? 'Pasa por recepción a pagar.' : 'Trae tu DNI. En recepción te cobran y te dan la pulsera.'}
+            </p>}
+            {s.estado === 'aprobada' && s.reserva_hasta &&
+              <p className="aviso ok">Tienes la plaza reservada <strong>hasta el {fecha(s.reserva_hasta)}</strong>. Si no pasas antes, se anula y la plaza queda libre.</p>}
+            {s.estado === 'rechazada' && s.motivo_correccion && <p className="aviso naranja">{s.motivo_correccion}</p>}
             {s.tipo === 'baja' && <button className="enlace" onClick={() => setResguardo(s.id)}>Ver resguardo</button>}
           </article>
         )

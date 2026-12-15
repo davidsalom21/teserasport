@@ -77,6 +77,7 @@ function Solicitudes({ catalogo, user }) {
 
       <div className="tabla">
         {visibles.map(s => {
+          const hoy = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' })
           const docPendiente = s.documentos.some(d => d.estado === 'pendiente')
           return (
             <button key={s.id} className="tabla-fila" onClick={() => setAbierta(s.id)}>
@@ -94,6 +95,11 @@ function Solicitudes({ catalogo, user }) {
               <span className="col-extra">
                 {s.bonificaciones && <span className="etiqueta naranja">{s.bonificaciones.nombre}</span>}
                 {docPendiente && <span className="etiqueta azul">Justificante</span>}
+                {s.estado === 'aprobada' && s.reserva_hasta &&
+                  <span className={`etiqueta ${s.reserva_hasta <= hoy ? 'naranja' : 'verde'}`}>
+                    {s.reserva_hasta < hoy ? 'Caduca esta noche' : s.reserva_hasta === hoy ? 'Último día para pagar' : `Reservada hasta ${new Date(s.reserva_hasta + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'numeric' })}`}
+                  </span>}
+                {s.caducada && <span className="etiqueta rojo">Sin pagar a tiempo</span>}
               </span>
               <strong className="col-precio">{s.precio != null ? euros(s.precio) : ''}</strong>
             </button>

@@ -68,6 +68,13 @@ export default function Ficha({ id, user, onVolver }) {
 
   const modalidad = MODALIDADES.find(m => m.id === s.productos?.modalidad)?.nombre
   const f = d => d ? new Date(d + 'T12:00').toLocaleDateString('es-ES') : '—'
+  async function alargar() {
+    setOcupado(true)
+    const { error } = await supabase.rpc('alargar_reserva', { p_solicitud: s.id, p_dias: 2 })
+    setOcupado(false)
+    if (error) return alert(error.message)
+    cargar()
+  }
   const fechaAceptando = s.abono?.fin_periodo
   const direccion = [p.via, p.numero, p.piso && `${p.piso}º`, p.puerta && `pta. ${p.puerta}`].filter(Boolean).join(', ')
   const campos = [
@@ -197,6 +204,15 @@ export default function Ficha({ id, user, onVolver }) {
           </div>
         </div>
       )}
+
+      {s.estado === 'aprobada' && s.reserva_hasta && (
+        <p className="aviso azul">
+          Plaza reservada hasta el <strong>{f(s.reserva_hasta)}</strong>. Si al acabar ese día no ha pagado, la solicitud se anula sola por la noche,
+          la plaza queda libre y le llega un correo.{' '}
+          <button className="enlace" disabled={ocupado} onClick={alargar}>Darle 2 días más</button>
+        </p>
+      )}
+      {s.caducada && <p className="aviso naranja">Anulada automáticamente: no pagó dentro del plazo de reserva.</p>}
 
       {s.estado === 'aprobada' && (
         <div className="acciones">

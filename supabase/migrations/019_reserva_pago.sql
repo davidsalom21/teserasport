@@ -1,0 +1,13 @@
+-- Reserva de plaza tras aprobar: N días (centros.dias_reserva_pago, por defecto 5, incluido el último).
+-- Si no se cobra antes, la tarea nocturna anula la solicitud (estado rechazada, caducada = true),
+-- la plaza queda libre y a las 02:10 un cron llama a la función 'avisar' con {pendientes:true} para enviar el correo.
+-- Resumen de lo aplicado en Supabase:
+--   create extension pg_net;
+--   centros.dias_reserva_pago int default 5; solicitudes.reserva_hasta date; solicitudes.caducada boolean
+--   privado.validar_solicitud: se salta las comprobaciones si teserasport.caducando = '1'
+--   privado.fijar_reserva() + trigger zz_fijar_reserva (before insert/update): fija reserva_hasta al aprobar alta/renovación/curso;
+--     solo personal puede cambiarla; caducada solo la pone el servidor
+--   privado.caducar_reservas(p_hoy): anula las aprobadas con reserva_hasta < hoy (la llama privado.tarea_diaria al principio)
+--   public.alargar_reserva(solicitud, dias): solo personal, máx. 15 días por vez
+--   cron 'teserasport-avisos-caducadas' '10 2 * * *' → net.http_post(.../functions/v1/avisar, {"pendientes":true})
+--   La función 'avisar' pasa a verify_jwt=false: comprueba la sesión ella misma y el modo pendientes solo envía lo que ya toca.
