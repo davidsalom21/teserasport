@@ -65,7 +65,9 @@ export default function Ficha({ id, user, onVolver }) {
     }
   }
 
-  const modalidad = MODALIDADES.find(m => m.id === s.productos.modalidad)?.nombre
+  const modalidad = MODALIDADES.find(m => m.id === s.productos?.modalidad)?.nombre
+  const f = d => d ? new Date(d + 'T12:00').toLocaleDateString('es-ES') : '—'
+  const fechaAceptando = s.abono?.fin_periodo
   const direccion = [p.via, p.numero, p.piso && `${p.piso}º`, p.puerta && `pta. ${p.puerta}`].filter(Boolean).join(', ')
   const campos = [
     ['Documento', p.documento], ['Nombre', p.nombre], ['Primer apellido', p.apellido1], ['Segundo apellido', p.apellido2],
@@ -89,16 +91,29 @@ export default function Ficha({ id, user, onVolver }) {
 
       <div className="columnas">
         <div>
+          {s.abono && (
+            <section className="tarjeta resumen">
+              <h2>{s.tipo === 'baja' ? 'Baja de' : 'Abono actual'}</h2>
+              <Fila k="Producto" v={s.abono.productos.nombre} />
+              <Fila k="Pago" v={`${s.abono.productos.temporalidad} · ${euros(s.abono.precio)}`} />
+              <Fila k="Pagado hasta" v={f(s.abono.fin_periodo)} />
+              <div className="fila total"><span>{s.tipo === 'baja' ? 'Último día de uso' : 'Cambio desde el día siguiente a'}</span><strong>{f(s.fecha_efecto)}</strong></div>
+              {s.fuera_plazo && <p className="aviso naranja">Pedido después del día 24 (dentro del margen). Puedes darle la baja este periodo
+                o dejarla para el siguiente.</p>}
+            </section>
+          )}
+          {s.productos && (
           <section className="tarjeta resumen">
-            <h2>Abono</h2>
+            <h2>{s.tipo === 'cambio' ? 'Abono nuevo' : 'Abono'}</h2>
             <Fila k="Producto" v={s.productos.nombre} />
             <Fila k="Pago" v={s.productos.temporalidad} />
             {s.productos.tipo !== 'pack' && <Fila k="Horario" v={modalidad} />}
             {s.packs.length > 0 && <Fila k="Packs" v={s.packs.join(', ')} />}
             <Fila k="Descuento" v={s.bonificaciones ? `${s.bonificaciones.nombre} (−${Number(s.bonificaciones.porcentaje)} %)` : 'Ninguno'} />
-            <div className="fila total"><span>A cobrar</span><strong>{euros(s.precio)}</strong></div>
+            <div className="fila total"><span>{s.tipo === 'cambio' ? 'Nuevo precio' : 'A cobrar'}</span><strong>{euros(s.precio)}</strong></div>
             <p className="nota">Trainingym: {etiquetasTrainingym(s.productos, s.packs).join(' · ')}</p>
           </section>
+          )}
 
           {s.documentos.length > 0 && (
             <section className="tarjeta">
@@ -132,9 +147,22 @@ export default function Ficha({ id, user, onVolver }) {
 
       {['en_revision', 'enviada'].includes(s.estado) && !accion && (
         <div className="acciones">
-          <button className="boton" disabled={ocupado} onClick={() => cambiar('aprobada', { motivo_correccion: null }, 'validado')}>
+          {s.tipo === 'alta' && <button className="boton" disabled={ocupado} onClick={() => cambiar('aprobada', { motivo_correccion: null }, 'validado')}>
             Aprobar
-          </button>
+          </button>}
+          {s.tipo !== 'alta' && s.fuera_plazo && <>
+            <button className="boton" disabled={ocupado}
+              onClick={() => cambiar('completada', { motivo_correccion: null, fecha_efecto: fechaAceptando, fuera_plazo: false }, 'validado')}>
+              {s.tipo === 'baja' ? 'Dar margen' : 'Aplicar ya'}: hasta el {f(fechaAceptando)}
+            </button>
+            <button className="boton secundario" disabled={ocupado} onClick={() => cambiar('completada', { motivo_correccion: null }, 'validado')}>
+              Siguiente periodo: hasta el {f(s.fecha_efecto)}
+            </button>
+          </>}
+          {s.tipo !== 'alta' && !s.fuera_plazo &&
+            <button className="boton" disabled={ocupado} onClick={() => cambiar('completada', { motivo_correccion: null }, 'validado')}>
+              {s.tipo === 'baja' ? 'Confirmar baja' : 'Aplicar cambio'}
+            </button>}
           <button className="boton secundario" onClick={() => setAccion('correccion')}>Pedir corrección</button>
           <button className="boton secundario peligro" onClick={() => setAccion('rechazo')}>Rechazar</button>
         </div>

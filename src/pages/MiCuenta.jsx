@@ -3,6 +3,8 @@ import { supabase } from '../lib/supabase'
 import { euros, fecha } from '../lib/catalogo'
 import Vincular from './Vincular'
 import Corregir from './Corregir'
+import Baja from './Baja'
+import Resguardo from './Resguardo'
 
 const ESTADOS = {
   borrador: ['Sin enviar', 'gris'],
@@ -13,13 +15,17 @@ const ESTADOS = {
   rechazada: ['Rechazada', 'rojo'],
   completada: ['Completada', 'verde'],
 }
+const TIPOS = { alta: 'Alta', baja: 'Baja', cambio: 'Cambio de abono', renovacion: 'Renovación' }
+const ABIERTAS = ['borrador', 'enviada', 'en_revision', 'requiere_correccion', 'aprobada']
+const hoy = new Date().toISOString().slice(0, 10)
 
-export default function MiCuenta({ user, onNueva }) {
+export default function MiCuenta({ user, catalogo, onNueva, onCambio }) {
   const [persona, setPersona] = useState(null)
   const [solicitudes, setSolicitudes] = useState(null)
   const [abonos, setAbonos] = useState([])
   const [vinculando, setVinculando] = useState(false)
-
+  const [baja, setBaja] = useState(null)
+  const [resguardo, setResguardo] = useState(null)
   const [version, setVersion] = useState(0)
   const recargar = () => setVersion(v => v + 1)
 
@@ -29,17 +35,19 @@ export default function MiCuenta({ user, onNueva }) {
       setPersona(p)
       if (!p) return setSolicitudes([])
       const { data } = await supabase.from('solicitudes')
-        .select('*, productos(nombre, temporalidad), bonificaciones(nombre, codigo, documento_requerido)')
+        .select('*, productos(nombre, temporalidad), bonificaciones(nombre, codigo, documento_requerido), abono:abonos!solicitudes_abono_id_fkey(fin_periodo, productos(nombre, temporalidad))')
         .eq('persona_id', p.id).order('created_at', { ascending: false })
       setSolicitudes(data || [])
       const { data: ab } = await supabase.from('abonos').select('*, productos(nombre, temporalidad)')
-        .eq('persona_id', p.id).neq('estado', 'baja').order('created_at', { ascending: false })
-      setAbonos(ab || [])
+        .eq('persona_id', p.id).neq('estado', 'baja').order('fecha_inicio')
+      setAbonos((ab || []).filter(a => !a.baja_efecto || a.baja_efecto >= hoy))
     })()
   }, [user.id, version])
 
   if (!solicitudes) return <p className="cargando">Cargando…</p>
   if (vinculando) return <Vincular onHecho={() => { setVinculando(false); recargar() }} onCancelar={() => setVinculando(false)} />
+  if (baja) return <Baja abono={baja} persona={persona} onHecho={s => { setBaja(null); recargar(); setResguardo(s) }} onCancelar={() => setBaja(null)} />
+  if (resguardo) return <Resguardo solicitudId={resguardo} centro={catalogo.centro} onVolver={() => setResguardo(null)} />
 
   if (!persona) return (
     <div className="vacio">
@@ -63,39 +71,56 @@ export default function MiCuenta({ user, onNueva }) {
   return (
     <div>
       <h1>Hola, {persona.nombre}</h1>
-      {abonos.map(a => (
-        <article key={a.id} className="tarjeta abono">
-          <span className="sobretitulo">Tu abono</span>
-          <div className="fila"><strong>{a.productos.nombre}</strong><span className="precio-peq">{euros(a.precio)}</span></div>
-          <p className="detalle">{a.productos.temporalidad}{a.packs.length ? ` · ${a.packs.join(', ')}` : ''}</p>
-          <p className="detalle">Pagado hasta el {fecha(a.fin_periodo)}{a.estado === 'activo' ? ' · se renueva solo' : ''}</p>
-          {a.estado === 'baja_solicitada' && <span className="etiqueta naranja">Baja solicitada: efecto el {fecha(a.baja_efecto)}</span>}
-        </article>
-      ))}
+      {abonos.map(a => {
+        const futuro = a.fecha_inicio > hoy
+        const enCurso = solicitudes.some(s => s.abono_id === a.id && ABIERTAS.includes(s.estado))
+        const anual = a.productos.temporalidad === 'anual'
+        return (
+          <article key={a.id} className="tarjeta abono">
+            <span className="sobretitulo">{futuro ? `Tu próximo abono · desde el ${fecha(a.fecha_inicio)}` : 'Tu abono'}</span>
+            <div className="fila"><strong>{a.productos.nombre}</strong><span className="precio-peq">{euros(a.precio)}</span></div>
+            <p className="detalle">{a.productos.temporalidad}{a.packs.length ? ` · ${a.packs.join(', ')}` : ''}</p>
+            {a.estado === 'baja_solicitada'
+              ? <span className="etiqueta naranja">Termina el {fecha(a.baja_efecto)} · no se renueva</span>
+              : <p className="detalle">Pagado hasta el {fecha(a.fin_periodo)}{anual ? ' · termina con la temporada y no se renueva solo' : ' · se renueva solo'}</p>}
+            {a.estado === 'activo' && !futuro && !anual && (enCurso
+              ? <p className="nota">Tienes una petición en curso para este abono.</p>
+              : <div className="acciones pequeno">
+                  <button className="boton secundario" onClick={() => onCambio(a)}>Cambiar de abono</button>
+                  <button className="boton secundario peligro" onClick={() => setBaja(a)}>Darme de baja</button>
+                </div>)}
+          </article>
+        )
+      })}
+
       {solicitudes.length > 0 && <h2>Solicitudes</h2>}
       {solicitudes.map(s => {
         const [texto, color] = ESTADOS[s.estado]
+        const titulo = s.tipo === 'baja' ? s.abono?.productos?.nombre : s.productos?.nombre
         return (
           <article key={s.id} className="tarjeta solicitud">
+            <span className="sobretitulo">{TIPOS[s.tipo]}</span>
             <div className="fila">
-              <strong>{s.productos?.nombre}</strong>
-              <span className="precio-peq">{euros(s.precio)}</span>
+              <strong>{titulo}</strong>
+              {s.precio != null && <span className="precio-peq">{euros(s.precio)}</span>}
             </div>
             <p className="detalle">
-              {s.productos?.temporalidad}{s.packs.length ? ` · ${s.packs.join(', ')}` : ''}
-              {s.bonificaciones ? ` · ${s.bonificaciones.nombre}` : ''}
+              {s.tipo === 'baja' ? `Termina el ${fecha(s.fecha_efecto)}${s.fuera_plazo ? ' (fuera de plazo: lo decide recepción)' : ''}`
+                : s.tipo === 'cambio' ? `Desde el día siguiente al ${fecha(s.fecha_efecto)}`
+                : `${s.productos?.temporalidad}${s.packs.length ? ` · ${s.packs.join(', ')}` : ''}${s.bonificaciones ? ` · ${s.bonificaciones.nombre}` : ''}`}
             </p>
-            <span className={`etiqueta ${color}`}>{texto}</span>
+            <span className={`etiqueta ${color}`}>{s.tipo !== 'alta' && s.estado === 'completada' ? 'Confirmada' : texto}</span>
             {s.estado === 'requiere_correccion' && <>
               {s.motivo_correccion && <p className="aviso naranja">{s.motivo_correccion}</p>}
               <Corregir solicitud={s} user={user} persona={persona} onHecho={recargar} />
             </>}
-            {s.estado === 'aprobada' &&
+            {s.tipo === 'alta' && s.estado === 'aprobada' &&
               <p className="detalle">Trae tu DNI. En recepción te cobran y te dan la pulsera.</p>}
+            {s.tipo === 'baja' && <button className="enlace" onClick={() => setResguardo(s.id)}>Ver resguardo</button>}
           </article>
         )
       })}
-      <button className="boton secundario" onClick={onNueva}>Nueva solicitud</button>
+      <button className="boton secundario" onClick={onNueva}>Nueva alta</button>
     </div>
   )
 }

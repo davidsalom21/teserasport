@@ -12,7 +12,8 @@ const FILTROS = [
 ]
 
 export const SELECT_SOLICITUD =
-  '*, personas(*), productos(*), bonificaciones(*), documentos(*)'
+  '*, personas(*), productos(*), bonificaciones(*), documentos(*), abono:abonos!solicitudes_abono_id_fkey(*, productos(*))'
+const TIPO = { alta: 'Alta', baja: 'Baja', cambio: 'Cambio', renovacion: 'Renovación' }
 
 export default function Recepcion({ catalogo, user }) {
   const [seccion, setSeccion] = useState('solicitudes')
@@ -80,14 +81,17 @@ function Solicitudes({ catalogo, user }) {
                 <small>{s.personas.documento} · {new Date(s.created_at).toLocaleDateString('es-ES')}</small>
               </span>
               <span className="col-producto">
-                {s.productos.nombre}
-                <small>{s.productos.temporalidad}{s.packs.length ? ` · ${s.packs.join(', ')}` : ''}</small>
+                <span className={`tipo ${s.tipo}`}>{TIPO[s.tipo]}</span>{' '}
+                {s.tipo === 'baja' ? s.abono?.productos.nombre : s.productos?.nombre}
+                <small>{s.tipo === 'baja'
+                  ? `Último día ${new Date(s.fecha_efecto + 'T12:00').toLocaleDateString('es-ES')}${s.fuera_plazo ? ' · FUERA DE PLAZO' : ''}`
+                  : `${s.productos?.temporalidad}${s.packs.length ? ` · ${s.packs.join(', ')}` : ''}`}</small>
               </span>
               <span className="col-extra">
                 {s.bonificaciones && <span className="etiqueta naranja">{s.bonificaciones.nombre}</span>}
                 {docPendiente && <span className="etiqueta azul">Justificante</span>}
               </span>
-              <strong className="col-precio">{euros(s.precio)}</strong>
+              <strong className="col-precio">{s.precio != null ? euros(s.precio) : ''}</strong>
             </button>
           )
         })}

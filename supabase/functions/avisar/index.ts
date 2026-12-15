@@ -19,9 +19,44 @@ const json = (b: unknown, status = 200) =>
 const euros = (n: number) => Number(n).toLocaleString('es-ES', { style: 'currency', currency: 'EUR' })
 const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!))
 
+const fecha = (f: string) => new Date(f + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })
+const dia = (f: string) => { const d = new Date(f + 'T12:00'); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10) }
+
 function mensaje(estado: string, s: any, centro: string) {
-  const abono = `${s.productos.nombre} (${s.productos.temporalidad})`
   const motivo = s.motivo_correccion ? `<p style="background:#fdf0e1;padding:12px;border-radius:8px">${esc(s.motivo_correccion)}</p>` : ''
+  const actual = s.abono ? `${s.abono.productos.nombre} (${s.abono.productos.temporalidad})` : ''
+  const nuevo = s.productos ? `${s.productos.nombre} (${s.productos.temporalidad})` : ''
+  const ref = s.id.slice(0, 8).toUpperCase()
+
+  if (s.tipo === 'baja') switch (estado) {
+    case 'enviada': return {
+      asunto: 'Hemos recibido tu petición de baja',
+      cuerpo: `<p>Hemos recibido tu petición de baja de <strong>${esc(actual)}</strong>.</p>` + (s.fuera_plazo
+        ? `<p>La has pedido después del día límite, así que recepción decidirá si se aplica a este periodo (terminaría el ${fecha(s.abono.fin_periodo)}) o al siguiente (el ${fecha(s.fecha_efecto)}).</p>`
+        : `<p>Cuando recepción la confirme, tu abono terminará el <strong>${fecha(s.fecha_efecto)}</strong> y no se te cobrará nada más.</p>`),
+    }
+    case 'completada': return {
+      asunto: 'Baja confirmada',
+      cuerpo: `<p>Tu baja de <strong>${esc(actual)}</strong> está confirmada.</p>
+               <p>Puedes seguir viniendo hasta el <strong>${fecha(s.fecha_efecto)}</strong>. Después no se te cobrará nada más.</p>
+               <p style="color:#7a8d90;font-size:13px">Este correo sirve como resguardo de la baja. Referencia ${ref}, pedida el ${fecha(s.created_at.slice(0, 10))}.</p>`,
+    }
+  }
+
+  if (s.tipo === 'cambio') switch (estado) {
+    case 'enviada': return {
+      asunto: 'Hemos recibido tu cambio de abono',
+      cuerpo: `<p>Has pedido cambiar <strong>${esc(actual)}</strong> por <strong>${esc(nuevo)}</strong> (${euros(s.precio)}).</p>
+               <p>Si recepción lo confirma, el nuevo abono empezará el ${fecha(dia(s.fecha_efecto))}.</p>`,
+    }
+    case 'completada': return {
+      asunto: 'Cambio de abono confirmado',
+      cuerpo: `<p>Desde el <strong>${fecha(dia(s.fecha_efecto))}</strong> tendrás <strong>${esc(nuevo)}</strong> por ${euros(s.precio)}.</p>
+               <p>Hasta entonces sigues con ${esc(actual)}.</p>`,
+    }
+  }
+
+  const abono = s.tipo === 'alta' ? nuevo : s.tipo === 'cambio' ? `cambio a ${nuevo}` : `baja de ${actual}`
   switch (estado) {
     case 'enviada': return {
       asunto: 'Hemos recibido tu solicitud',
@@ -70,7 +105,7 @@ Deno.serve(async req => {
 
     const admin = createClient(URL, SERVICE)
     const { data: s } = await admin.from('solicitudes')
-      .select('*, personas(*), productos(nombre, temporalidad), centros(nombre)').eq('id', solicitud_id).single()
+      .select('*, personas(*), productos(nombre, temporalidad), centros(nombre), abono:abonos!solicitudes_abono_id_fkey(fin_periodo, productos(nombre, temporalidad))').eq('id', solicitud_id).single()
     if (!s) return json({ error: 'No existe' }, 404)
 
     const { data: staff } = await admin.from('personal_centro').select('rol')

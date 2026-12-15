@@ -1,6 +1,6 @@
 import { euros, TEMPORALIDADES, MODALIDADES } from '../lib/catalogo'
 
-export default function PasoRevisar({ producto, sel, bono, precio, datos, archivo, rgpd, setRgpd, centro }) {
+export default function PasoRevisar({ producto, sel, bono, precio, datos, archivo, rgpd, setRgpd, centro, cambio, efecto, mismo }) {
   const temp = TEMPORALIDADES.find(t => t.id === producto.temporalidad)?.nombre
   const moda = MODALIDADES.find(m => m.id === producto.modalidad)?.nombre
 
@@ -19,19 +19,30 @@ export default function PasoRevisar({ producto, sel, bono, precio, datos, archiv
       </div>
 
       <div className="tarjeta resumen">
+        {cambio && <Fila k="Antes" v={`${cambio.productos.nombre} (${cambio.productos.temporalidad})`} />}
         <Fila k="Nombre" v={`${datos.nombre} ${datos.apellido1} ${datos.apellido2}`.trim()} />
         <Fila k="Documento" v={datos.documento.toUpperCase()} />
         <Fila k="Teléfono" v={datos.telefono} />
         <Fila k="Correo" v={datos.email} />
       </div>
 
+      {cambio ? <>
+        {mismo && <p className="aviso naranja">Es igual que el abono que ya tienes. Cambia algo para poder enviarlo.</p>}
+        {efecto && <p className="aviso azul">
+          Sigues con {cambio.productos.nombre} hasta el <strong>{new Date(efecto.fecha_efecto + 'T12:00').toLocaleDateString('es-ES')}</strong>
+          {' '}y el nuevo abono empieza al día siguiente.
+          {efecto.en_margen && ' Lo pides después del día límite: recepción decidirá si se aplica ya en este periodo.'}
+        </p>}
+        <p className="nota">Recepción lo revisará{archivo ? ', junto con el justificante,' : ''} y te avisaremos por correo.</p>
+      </> : <>
       <h2>Qué pasa ahora</h2>
       <ol className="siguientes">
         <li>Recepción revisa tu solicitud{archivo ? ' y el justificante' : ''}.</li>
         <li>Te avisamos cuando esté aprobada.</li>
         <li>Pasas por recepción con el DNI: pagas con tarjeta o domiciliación y te dan la pulsera.</li>
       </ol>
-      <p className="nota">La plaza queda reservada cuando se paga. Para darte de baja hay que avisar antes del día 24 del último mes.</p>
+      <p className="nota">La plaza queda reservada cuando se paga. Para darte de baja hay que avisar como muy tarde el día 24 del último mes.</p>
+      </>}
 
       <label className="casilla">
         <input type="checkbox" checked={rgpd} onChange={e => setRgpd(e.target.checked)} />

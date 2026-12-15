@@ -1,0 +1,10 @@
+-- TeseraSport · Migraciones 009–010: bajas y cambios de abono (aplicadas el 15/12/2026)
+-- centros.dia_limite_baja (24) y dia_margen_baja (29): plazo oficial y margen que da recepción.
+-- solicitudes.abono_id, fecha_efecto, fuera_plazo.
+-- calcular_baja(abono, hoy): último día de uso si se pide hoy.
+--   · Hasta el día 24 del último mes del periodo → acaba este periodo.
+--   · Del 25 al 29 → en margen: por defecto el siguiente periodo, recepción puede dar margen.
+--   · Después → siguiente periodo. Los anuales no tienen baja (acaban el 31/7). En julio no hay renovación.
+-- privado.validar_solicitud: el servidor fija fecha_efecto y fuera_plazo; el personal puede cambiarlos.
+-- privado.crear_abono: al completar, baja → abono en 'baja_solicitada' con baja_efecto;
+--   cambio → igual y nuevo abono desde el día siguiente.

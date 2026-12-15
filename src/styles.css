@@ -218,3 +218,16 @@ textarea { font: inherit; font-size: 1rem; padding: 11px 12px; border: 1px solid
 .codigo.grande { font-size: 2rem; background: #fff; border: 1px dashed var(--tinta-2); border-radius: 12px; padding: 12px 20px; display: inline-block; }
 .nuevo-abonado .tarjeta h1 { font-size: 1.2rem; }
 .fila { display: flex; justify-content: space-between; gap: 12px; }
+.tipo { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; padding: 2px 7px; border-radius: 6px; background: #e7f0f2; }
+.tipo.baja { background: #fbe9e5; color: #8a2f1d; }
+.tipo.cambio { background: #fdf0e1; color: #7a4a14; }
+.acciones.pequeno { margin: 10px 0 0; }
+.acciones.pequeno .boton { min-height: 38px; padding: 8px 14px; font-size: .9rem; }
+.boton.peligro-lleno { background: var(--rojo); }
+details.tarjeta summary { cursor: pointer; }
+details.tarjeta ul { padding-left: 18px; }
+@media print {
+  .cabecera, .no-imprimir, .barra { display: none !important; }
+  body, .app { background: #fff; }
+  .resguardo { border: 0; }
+}
