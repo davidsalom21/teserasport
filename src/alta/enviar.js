@@ -2,9 +2,10 @@ import { supabase, avisar } from '../lib/supabase'
 
 // Guarda la ficha, crea la solicitud y sube el justificante.
 // El precio lo recalcula la base de datos; el que se ve en pantalla es orientativo.
-export async function enviarAlta({ catalogo, user, personaId, datos, producto, sel, bono, archivo, cambio = null }) {
+export async function enviarAlta({ catalogo, user, personaId, datos, producto, sel, bono, archivo, cambio = null, familiar = false, relacion = null }) {
   const ficha = Object.fromEntries(Object.entries(datos).map(([k, v]) => [k, typeof v === 'string' ? v.trim() || null : v]))
   ficha.documento = ficha.documento?.toUpperCase() ?? null
+  if (!ficha.tipo_documento || !ficha.documento) ficha.tipo_documento = ficha.documento ? ficha.tipo_documento : null
   ficha.rgpd_aceptado_at = new Date().toISOString()
 
   let id = personaId
@@ -15,7 +16,8 @@ export async function enviarAlta({ catalogo, user, personaId, datos, producto, s
     if (error) throw traducir(error)
   } else {
     const { data, error } = await supabase.from('personas')
-      .insert({ ...ficha, centro_id: catalogo.centro.id, auth_user_id: user.id }).select('id').single()
+      .insert({ ...ficha, centro_id: catalogo.centro.id,
+        ...(familiar ? { gestionada_por: user.id, relacion } : { auth_user_id: user.id }) }).select('id').single()
     if (error) throw traducir(error)
     id = data.id
   }

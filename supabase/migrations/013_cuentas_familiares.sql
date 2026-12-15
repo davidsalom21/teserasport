@@ -1,0 +1,6 @@
+-- TeseraSport · Migraciones 013–014: cuentas familiares (aplicadas el 15/12/2026)
+-- personas.gestionada_por (cuenta que gestiona la ficha) y personas.relacion.
+-- privado.es_mi_persona y las políticas de personas aceptan auth_user_id = uid o gestionada_por = uid.
+-- privado.proteger_persona: al añadir un familiar se crea (si no existe) la familia del titular,
+--   el titular pasa a cabeza de familia y el familiar entra en ella. El usuario no puede cambiar
+--   gestionada_por, familia, código, bloqueo ni vinculación.

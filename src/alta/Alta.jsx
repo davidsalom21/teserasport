@@ -8,9 +8,10 @@ import PasoRevisar from './PasoRevisar'
 import { enviarAlta } from './enviar'
 
 
-export default function Alta({ catalogo, user, onTerminar, cambio = null }) {
+// para: ficha a la que va el alta (titular o familiar ya creado); familiar: alta de un familiar nuevo
+export default function Alta({ catalogo, user, onTerminar, cambio = null, para = null, familiar = false }) {
   // En un cambio de abono los datos personales ya están: se salta ese paso
-  const PASOS = cambio ? ['Abono', 'Descuento', 'Revisar'] : ['Abono', 'Tus datos', 'Descuento', 'Revisar']
+  const PASOS = cambio ? ['Abono', 'Descuento', 'Revisar'] : ['Abono', familiar || para?.gestionada_por ? 'Sus datos' : 'Tus datos', 'Descuento', 'Revisar']
   const pasoReal = i => cambio && i >= 1 ? i + 1 : i
   const [paso, setPaso] = useState(0)
   const [sel, setSel] = useState(() => {
@@ -21,7 +22,8 @@ export default function Alta({ catalogo, user, onTerminar, cambio = null }) {
       piscina: actual.usos_libres.includes('piscina'), gimnasio: actual.usos_libres.includes('gimnasio'),
       balneario: actual.usos_libres.includes('balneario'), packs: cambio.packs }
   })
-  const [datos, setDatos] = useState({ ...DATOS_VACIOS, email: user.email })
+  const [datos, setDatos] = useState({ ...DATOS_VACIOS, email: familiar ? '' : user.email })
+  const [relacion, setRelacion] = useState('hijo/a')
   const [personaId, setPersonaId] = useState(null)
   const [bonoId, setBonoId] = useState(cambio?.bonificacion_id ?? null)
   const [archivo, setArchivo] = useState(null)
@@ -30,12 +32,19 @@ export default function Alta({ catalogo, user, onTerminar, cambio = null }) {
   const [error, setError] = useState(null)
   const [hecho, setHecho] = useState(false)
 
-  // Si ya tiene ficha, se rellena sola
+  // Rellena los datos: de la ficha elegida, o del titular si es un familiar nuevo
   useEffect(() => {
-    supabase.from('personas').select('*').eq('auth_user_id', user.id).maybeSingle().then(({ data }) => {
-      if (!data) return
-      setPersonaId(data.id)
-      setDatos(d => Object.fromEntries(Object.keys(d).map(k => [k, data[k] ?? d[k]])))
+    const rellenar = data => setDatos(d => Object.fromEntries(Object.keys(d).map(k => [k, data[k] ?? d[k]])))
+    if (cambio) { setPersonaId(cambio.persona_id); return }
+    if (para) { setPersonaId(para.id); rellenar(para); return }
+    supabase.from('personas').select('*').eq('auth_user_id', user.id).maybeSingle().then(({ data: t }) => {
+      if (!t) return
+      if (!familiar) { setPersonaId(t.id); rellenar(t); return }
+      // Familiar nuevo: misma casa y contacto; el titular es la persona responsable
+      rellenar({ telefono: t.telefono, email: t.email, via: t.via, numero: t.numero, piso: t.piso, puerta: t.puerta,
+        codigo_postal: t.codigo_postal, municipio: t.municipio, apellido1: t.apellido1,
+        resp_nombre: t.nombre, resp_apellidos: [t.apellido1, t.apellido2].filter(Boolean).join(' '),
+        resp_documento: t.documento, resp_telefono: t.telefono, resp_email: t.email })
     })
   }, [user.id])
 
@@ -69,7 +78,7 @@ export default function Alta({ catalogo, user, onTerminar, cambio = null }) {
     if (paso < PASOS.length - 1) { setPaso(paso + 1); window.scrollTo(0, 0); return }
     setEnviando(true)
     try {
-      await enviarAlta({ catalogo, user, personaId, datos, producto, sel, bono, archivo, cambio })
+      await enviarAlta({ catalogo, user, personaId, datos, producto, sel, bono, archivo, cambio, familiar, relacion })
       setHecho(true)
     } catch (e) {
       setError(e.message)
@@ -97,7 +106,15 @@ export default function Alta({ catalogo, user, onTerminar, cambio = null }) {
       {cambio && paso === 0 && <p className="aviso azul">Ahora tienes <strong>{cambio.productos.nombre}</strong> ({cambio.productos.temporalidad}).
         Elige cómo quieres que sea a partir del próximo periodo.</p>}
       {paso === 0 && <PasoAbono sel={sel} setSel={setSel} catalogo={catalogo} producto={producto} />}
-      {pasoReal(paso) === 1 && <PasoDatos datos={datos} setDatos={setDatos} edad={edad} errores={erroresPaso1} />}
+      {pasoReal(paso) === 1 && familiar && (
+        <label className="tarjeta">¿Quién es?
+          <select value={relacion} onChange={e => setRelacion(e.target.value)}>
+            <option value="hijo/a">Hijo o hija</option><option value="pareja">Pareja</option><option value="otro">Otro familiar</option>
+          </select>
+          <small>Lo gestionarás desde tu cuenta. Para el descuento familiar tenéis que estar empadronados en el mismo domicilio.</small>
+        </label>
+      )}
+      {pasoReal(paso) === 1 && <PasoDatos datos={datos} setDatos={setDatos} edad={edad} errores={erroresPaso1} familiar={familiar || !!para?.gestionada_por} />}
       {pasoReal(paso) === 2 && <PasoDescuento posibles={posibles} bonoId={bonoId} setBonoId={setBonoId}
         producto={producto} productos={productos} archivo={archivo} setArchivo={setArchivo} />}
       {pasoReal(paso) === 3 && <PasoRevisar cambio={cambio} efecto={efecto} mismo={mismo} producto={producto} sel={sel} bono={bono} precio={precio} datos={datos}

@@ -110,14 +110,14 @@ Deno.serve(async req => {
 
     const { data: staff } = await admin.from('personal_centro').select('rol')
       .eq('user_id', user.id).eq('centro_id', s.centro_id).maybeSingle()
-    if (!staff && s.personas.auth_user_id !== user.id) return json({ error: 'No autorizado' }, 403)
+    if (!staff && s.personas.auth_user_id !== user.id && s.personas.gestionada_por !== user.id) return json({ error: 'No autorizado' }, 403)
 
     if (s.aviso_estado === s.estado) return json({ enviado: false, motivo: 'ya avisado' })
     const m = mensaje(s.estado, s, s.centros.nombre)
     if (!m) return json({ enviado: false, motivo: 'estado sin aviso' })
 
     const p = s.personas
-    const para = [p.email, p.resp_email].filter(Boolean)
+    const para = [...new Set([p.email, p.resp_email].filter(Boolean))]
     if (!para.length) return json({ enviado: false, motivo: 'sin correo' })
     if (!RESEND) return json({ enviado: false, motivo: 'falta RESEND_API_KEY' })
 

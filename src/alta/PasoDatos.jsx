@@ -5,11 +5,13 @@ export const DATOS_VACIOS = {
   resp_nombre: '', resp_apellidos: '', resp_documento: '', resp_telefono: '', resp_email: '',
 }
 
-const OBLIGATORIOS = ['documento', 'nombre', 'apellido1', 'fecha_nacimiento', 'telefono', 'email', 'via', 'codigo_postal', 'municipio']
+const OBLIGATORIOS = ['nombre', 'apellido1', 'fecha_nacimiento', 'telefono', 'email', 'via', 'codigo_postal', 'municipio']
 
 export function erroresDatos(d, sel, servicios) {
   const err = []
   if (OBLIGATORIOS.some(k => !String(d[k] || '').trim())) err.push('Faltan datos obligatorios (*).')
+  const e14 = edadDe(d.fecha_nacimiento)
+  if (!String(d.documento || '').trim() && !(e14 != null && e14 < 14)) err.push('Falta el DNI o NIE (solo es opcional para menores de 14 años).')
   if (d.tipo_documento !== 'pasaporte' && d.documento && !/^[XYZ\d]\d{7}[A-Z]$/i.test(d.documento.trim()))
     err.push('El DNI o NIE no tiene un formato válido.')
   const edad = edadDe(d.fecha_nacimiento)
@@ -33,7 +35,7 @@ function edadDe(f) {
   return e
 }
 
-export default function PasoDatos({ datos, setDatos, edad, errores }) {
+export default function PasoDatos({ datos, setDatos, edad, errores, familiar }) {
   const campo = (k, etiqueta, { ancho, ...props } = {}) => (
     <label className={ancho ? 'ancho' : ''}>
       {etiqueta}{OBLIGATORIOS.includes(k) && ' *'}
@@ -43,8 +45,10 @@ export default function PasoDatos({ datos, setDatos, edad, errores }) {
 
   return (
     <section>
-      <h1>Tus datos</h1>
-      <p className="entradilla">Los mismos que te pedirían en recepción. Al recoger la pulsera te pedirán el documento.</p>
+      <h1>{familiar ? 'Datos del familiar' : 'Tus datos'}</h1>
+      <p className="entradilla">{familiar
+        ? 'Hemos copiado tu dirección y tu contacto; cámbialos si no son los mismos. Tú figuras como persona responsable.'
+        : 'Los mismos que te pedirían en recepción. Al recoger la pulsera te pedirán el documento.'}</p>
 
       <div className="tarjeta rejilla">
         <label>Documento
@@ -52,7 +56,7 @@ export default function PasoDatos({ datos, setDatos, edad, errores }) {
             <option value="nif">DNI</option><option value="nie">NIE</option><option value="pasaporte">Pasaporte</option>
           </select>
         </label>
-        {campo('documento', 'Número', { autoCapitalize: 'characters' })}
+        {campo('documento', edad != null && edad < 14 ? 'Número (opcional)' : 'Número *', { autoCapitalize: 'characters' })}
         {campo('nombre', 'Nombre', { autoComplete: 'given-name' })}
         {campo('apellido1', 'Primer apellido', { autoComplete: 'family-name' })}
         {campo('apellido2', 'Segundo apellido')}

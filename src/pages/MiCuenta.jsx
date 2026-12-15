@@ -19,8 +19,10 @@ const TIPOS = { alta: 'Alta', baja: 'Baja', cambio: 'Cambio de abono', renovacio
 const ABIERTAS = ['borrador', 'enviada', 'en_revision', 'requiere_correccion', 'aprobada']
 const hoy = new Date().toISOString().slice(0, 10)
 
-export default function MiCuenta({ user, catalogo, onNueva, onCambio }) {
-  const [persona, setPersona] = useState(null)
+export default function MiCuenta({ user, catalogo, onNueva, onCambio, onFamiliar }) {
+  const [persona, setPersona] = useState(null)      // titular de la cuenta
+  const [familia, setFamilia] = useState([])         // titular + familiares
+  const [elegida, setElegida] = useState(null)
   const [solicitudes, setSolicitudes] = useState(null)
   const [abonos, setAbonos] = useState([])
   const [vinculando, setVinculando] = useState(false)
@@ -31,22 +33,26 @@ export default function MiCuenta({ user, catalogo, onNueva, onCambio }) {
 
   useEffect(() => {
     (async () => {
-      const { data: p } = await supabase.from('personas').select('*').eq('auth_user_id', user.id).maybeSingle()
+      const { data: todas } = await supabase.from('personas').select('*')
+        .or(`auth_user_id.eq.${user.id},gestionada_por.eq.${user.id}`).order('created_at')
+      const p = (todas || []).find(x => x.auth_user_id === user.id) || null
       setPersona(p)
+      setFamilia(p ? [p, ...todas.filter(x => x.id !== p.id)] : [])
       if (!p) return setSolicitudes([])
+      const ids = todas.map(x => x.id)
       const { data } = await supabase.from('solicitudes')
         .select('*, productos(nombre, temporalidad), bonificaciones(nombre, codigo, documento_requerido), abono:abonos!solicitudes_abono_id_fkey(fin_periodo, productos(nombre, temporalidad))')
-        .eq('persona_id', p.id).order('created_at', { ascending: false })
+        .in('persona_id', ids).order('created_at', { ascending: false })
       setSolicitudes(data || [])
       const { data: ab } = await supabase.from('abonos').select('*, productos(nombre, temporalidad)')
-        .eq('persona_id', p.id).neq('estado', 'baja').order('fecha_inicio')
+        .in('persona_id', ids).neq('estado', 'baja').order('fecha_inicio')
       setAbonos((ab || []).filter(a => !a.baja_efecto || a.baja_efecto >= hoy))
     })()
   }, [user.id, version])
 
   if (!solicitudes) return <p className="cargando">Cargando…</p>
   if (vinculando) return <Vincular onHecho={() => { setVinculando(false); recargar() }} onCancelar={() => setVinculando(false)} />
-  if (baja) return <Baja abono={baja} persona={persona} onHecho={s => { setBaja(null); recargar(); setResguardo(s) }} onCancelar={() => setBaja(null)} />
+  if (baja) return <Baja abono={baja} persona={{ id: baja.persona_id }} onHecho={s => { setBaja(null); recargar(); setResguardo(s) }} onCancelar={() => setBaja(null)} />
   if (resguardo) return <Resguardo solicitudId={resguardo} centro={catalogo.centro} onVolver={() => setResguardo(null)} />
 
   if (!persona) return (
@@ -54,24 +60,44 @@ export default function MiCuenta({ user, catalogo, onNueva, onCambio }) {
       <h1>Bienvenido</h1>
       <p className="entradilla">¿Es la primera vez que te apuntas o ya eres abonado de la piscina?</p>
       <div className="dos-botones">
-        <button className="boton" onClick={onNueva}>Es la primera vez</button>
+        <button className="boton" onClick={() => onNueva(null)}>Es la primera vez</button>
         <button className="boton secundario" onClick={() => setVinculando(true)}>Ya soy abonado</button>
       </div>
     </div>
   )
 
-  if (!solicitudes.length && !abonos.length) return (
+  const actual = familia.find(f => f.id === elegida) || persona
+  const susAbonos = abonos.filter(a => a.persona_id === actual.id)
+  const susSolicitudes = solicitudes.filter(x => x.persona_id === actual.id)
+
+  if (familia.length === 1 && !solicitudes.length && !abonos.length) return (
     <div className="vacio">
       <h1>Hola, {persona.nombre}</h1>
       <p className="entradilla">Todavía no tienes ningún abono. Te llevará unos cinco minutos.</p>
-      <button className="boton" onClick={onNueva}>Empezar mi alta</button>
+      <button className="boton" onClick={() => onNueva(persona)}>Empezar mi alta</button>
+      <p className="nota">¿Vienes a apuntar a tus hijos? <button className="enlace" onClick={onFamiliar}>Añade un familiar</button></p>
     </div>
   )
 
   return (
     <div>
       <h1>Hola, {persona.nombre}</h1>
-      {abonos.map(a => {
+      <div className="familia">
+        {familia.map(f => (
+          <button key={f.id} className={f.id === actual.id ? 'activo' : ''} onClick={() => setElegida(f.id)}>
+            {f.id === persona.id ? 'Yo' : f.nombre}
+          </button>
+        ))}
+        <button className="anadir" onClick={onFamiliar}>+ Familiar</button>
+      </div>
+      {actual.id !== persona.id && <p className="nota">Gestionas a {actual.nombre} desde tu cuenta{actual.relacion ? ` (${actual.relacion})` : ''}.</p>}
+      {!susAbonos.length && !susSolicitudes.length && (
+        <div className="tarjeta vacio-peq">
+          <p>{actual.id === persona.id ? 'Todavía no tienes ningún abono.' : `${actual.nombre} todavía no tiene ningún abono.`}</p>
+          <button className="boton" onClick={() => onNueva(actual)}>Hacer un alta</button>
+        </div>
+      )}
+      {susAbonos.map(a => {
         const futuro = a.fecha_inicio > hoy
         const enCurso = solicitudes.some(s => s.abono_id === a.id && ABIERTAS.includes(s.estado))
         const anual = a.productos.temporalidad === 'anual'
@@ -93,8 +119,8 @@ export default function MiCuenta({ user, catalogo, onNueva, onCambio }) {
         )
       })}
 
-      {solicitudes.length > 0 && <h2>Solicitudes</h2>}
-      {solicitudes.map(s => {
+      {susSolicitudes.length > 0 && <h2>Solicitudes</h2>}
+      {susSolicitudes.map(s => {
         const [texto, color] = ESTADOS[s.estado]
         const titulo = s.tipo === 'baja' ? s.abono?.productos?.nombre : s.productos?.nombre
         return (
@@ -120,7 +146,8 @@ export default function MiCuenta({ user, catalogo, onNueva, onCambio }) {
           </article>
         )
       })}
-      <button className="boton secundario" onClick={onNueva}>Nueva alta</button>
+      {(susAbonos.length > 0 || susSolicitudes.length > 0) &&
+        <button className="boton secundario" onClick={() => onNueva(actual)}>Nueva alta{actual.id !== persona.id ? ` para ${actual.nombre}` : ''}</button>}
     </div>
   )
 }

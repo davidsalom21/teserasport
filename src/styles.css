@@ -231,3 +231,12 @@ details.tarjeta ul { padding-left: 18px; }
   body, .app { background: #fff; }
   .resguardo { border: 0; }
 }
+
+/* Familia */
+.familia { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 12px; }
+.familia button { border: 1px solid var(--linea); background: #fff; border-radius: 999px; padding: 8px 16px; color: var(--tinta); }
+.familia .activo { background: var(--tinta); border-color: var(--tinta); color: #fff; font-weight: 600; }
+.familia .anadir { border-style: dashed; color: var(--agua-osc); }
+.vacio-peq { text-align: center; }
+.vacio-peq .boton { margin-top: 6px; }
+label.tarjeta { margin: 12px 0; }

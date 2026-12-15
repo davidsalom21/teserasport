@@ -13,6 +13,7 @@ export default function App() {
   const [vista, setVista] = useState('cuenta')
   const [rol, setRol] = useState(null)
   const [cambio, setCambio] = useState(null)
+  const [para, setPara] = useState(null)
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session))
@@ -43,10 +44,13 @@ export default function App() {
       </nav>}>
       {vista === 'recepcion' && rol
         ? <Recepcion catalogo={catalogo} user={session.user} />
-        : vista === 'alta' || vista === 'cambio'
+        : ['alta', 'cambio', 'familiar'].includes(vista)
           ? <Alta key={vista} catalogo={catalogo} user={session.user} cambio={vista === 'cambio' ? cambio : null}
+              para={vista === 'alta' ? para : null} familiar={vista === 'familiar'}
               onTerminar={() => setVista('cuenta')} />
-          : <MiCuenta catalogo={catalogo} user={session.user} onNueva={() => setVista('alta')}
+          : <MiCuenta catalogo={catalogo} user={session.user}
+              onNueva={p => { setPara(p); setVista('alta') }}
+              onFamiliar={() => setVista('familiar')}
               onCambio={a => { setCambio(a); setVista('cambio') }} />}
     </Marco>
   )
