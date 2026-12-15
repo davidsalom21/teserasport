@@ -4,3 +4,5 @@
 -- privado.proteger_persona: al añadir un familiar se crea (si no existe) la familia del titular,
 --   el titular pasa a cabeza de familia y el familiar entra en ella. El usuario no puede cambiar
 --   gestionada_por, familia, código, bloqueo ni vinculación.
+-- 015 (15/12/2026): la familia también se crea cuando quien añade el familiar es personal del centro
+--   (antes solo se hacía para usuarios normales). Arreglados los familiares creados sin familia.
