@@ -1,0 +1,11 @@
+-- 020a: nuevo tipo de solicitud 'baja_curso' (alter type ... add value, en migración aparte).
+-- 020b (resumen de lo aplicado en Supabase):
+--   centros.dia_limite_baja_curso int default 15; solicitudes.inscripcion_id → inscripciones
+--   lista_espera.avisada_at, lista_espera.aviso_pendiente
+--   calcular_baja_curso(inscripcion, hoy): sin empezar → se anula (día antes del inicio);
+--     anual → error; hasta el día 15 del último mes → fin del trimestre; después → siguiente trimestre con en_margen
+--   privado.validar_baja_curso + rama en validar_solicitud: comprueba la inscripción, evita duplicados, fija la fecha en el servidor
+--   crear_abono: al completar una baja_curso, la inscripción pasa a baja_solicitada (o baja si no había empezado)
+--   privado.avisar_lista_espera(): cada noche, por cada plaza libre avisa al siguiente de la lista
+--     (los avisados en los últimos 3 días que no se han apuntado siguen contando); la llama tarea_diaria
+--   La función 'avisar' (modo pendientes, 02:10) envía los correos de baja de curso y de plaza libre.

@@ -75,7 +75,7 @@ export default function Ficha({ id, user, onVolver }) {
     if (error) return alert(error.message)
     cargar()
   }
-  const fechaAceptando = s.abono?.fin_periodo
+  const fechaAceptando = s.tipo === 'baja_curso' ? s.inscripcion?.fin_periodo : s.abono?.fin_periodo
   const direccion = [p.via, p.numero, p.piso && `${p.piso}º`, p.puerta && `pta. ${p.puerta}`].filter(Boolean).join(', ')
   const campos = [
     ['Documento', p.documento], ['Nombre', p.nombre], ['Primer apellido', p.apellido1], ['Segundo apellido', p.apellido2],
@@ -108,6 +108,18 @@ export default function Ficha({ id, user, onVolver }) {
               <div className="fila total"><span>{s.tipo === 'baja' ? 'Último día de uso' : 'Cambio desde el día siguiente a'}</span><strong>{f(s.fecha_efecto)}</strong></div>
               {s.fuera_plazo && <p className="aviso naranja">Pedido después del día 24 (dentro del margen). Puedes darle la baja este periodo
                 o dejarla para el siguiente.</p>}
+            </section>
+          )}
+          {s.tipo === 'baja_curso' && s.grupo && s.inscripcion && (
+            <section className="tarjeta resumen">
+              <h2>Baja del curso</h2>
+              <Fila k="Grupo" v={`${s.grupo.nivel} · ${s.grupo.codigo}`} />
+              <Fila k="Horario" v={grupoTexto(s.grupo)} />
+              <Fila k="Precio" v={`${euros(s.inscripcion.precio)} · ${s.grupo.temporalidad}`} />
+              <Fila k={s.inscripcion.fecha_inicio > s.fecha_efecto ? 'Empezaba el' : 'Pagado hasta'}
+                v={f(s.inscripcion.fecha_inicio > s.fecha_efecto ? s.inscripcion.fecha_inicio : s.inscripcion.fin_periodo)} />
+              <div className="fila total"><span>Último día de clase</span><strong>{s.inscripcion.fecha_inicio > s.fecha_efecto ? 'No llega a empezar' : f(s.fecha_efecto)}</strong></div>
+              {s.fuera_plazo && <p className="aviso naranja">Pedida después del día 15. Puedes darle la baja este trimestre o cobrarle uno más.</p>}
             </section>
           )}
           {s.tipo === 'curso' && s.grupo && (
@@ -169,18 +181,18 @@ export default function Ficha({ id, user, onVolver }) {
           {['alta', 'curso'].includes(s.tipo) && <button className="boton" disabled={ocupado} onClick={() => cambiar('aprobada', { motivo_correccion: null }, 'validado')}>
             Aprobar
           </button>}
-          {['baja', 'cambio'].includes(s.tipo) && s.fuera_plazo && <>
+          {['baja', 'cambio', 'baja_curso'].includes(s.tipo) && s.fuera_plazo && <>
             <button className="boton" disabled={ocupado}
               onClick={() => cambiar('completada', { motivo_correccion: null, fecha_efecto: fechaAceptando, fuera_plazo: false }, 'validado')}>
-              {s.tipo === 'baja' ? 'Dar margen' : 'Aplicar ya'}: hasta el {f(fechaAceptando)}
+              {s.tipo !== 'cambio' ? 'Dar margen' : 'Aplicar ya'}: hasta el {f(fechaAceptando)}
             </button>
             <button className="boton secundario" disabled={ocupado} onClick={() => cambiar('completada', { motivo_correccion: null }, 'validado')}>
               Siguiente periodo: hasta el {f(s.fecha_efecto)}
             </button>
           </>}
-          {['baja', 'cambio'].includes(s.tipo) && !s.fuera_plazo &&
+          {['baja', 'cambio', 'baja_curso'].includes(s.tipo) && !s.fuera_plazo &&
             <button className="boton" disabled={ocupado} onClick={() => cambiar('completada', { motivo_correccion: null }, 'validado')}>
-              {s.tipo === 'baja' ? 'Confirmar baja' : 'Aplicar cambio'}
+              {s.tipo !== 'cambio' ? 'Confirmar baja' : 'Aplicar cambio'}
             </button>}
           <button className="boton secundario" onClick={() => setAccion('correccion')}>Pedir corrección</button>
           <button className="boton secundario peligro" onClick={() => setAccion('rechazo')}>Rechazar</button>

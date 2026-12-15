@@ -55,12 +55,12 @@ export default function Grupos({ catalogo }) {
                 <div className="tarjeta detalle-grupo">
                   <h2>Alumnos ({detalle.alumnos.length})</h2>
                   {!detalle.alumnos.length && <p className="nota">Todavía no hay inscripciones en TeseraSport para este grupo.</p>}
-                  {detalle.alumnos.map(i => <p key={i.id} className="detalle">{i.personas.nombre} {i.personas.apellido1} · {i.personas.telefono || ''}</p>)}
+                  {detalle.alumnos.map(i => <p key={i.id} className="detalle">{i.personas.nombre} {i.personas.apellido1} · {i.personas.telefono || ''}{i.estado === 'baja_solicitada' ? ` · baja el ${new Date(i.baja_efecto + 'T12:00').toLocaleDateString('es-ES')}` : ''}</p>)}
                   {detalle.espera.length > 0 && <>
                     <h2>Lista de espera</h2>
                     {detalle.espera.map((l, n) => (
                       <p key={l.id} className="detalle">{n + 1}. {l.personas.nombre} {l.personas.apellido1} · {l.personas.telefono || l.personas.email || ''}
-                        {' '}<small>desde el {new Date(l.created_at).toLocaleDateString('es-ES')}</small></p>
+                        {' '}<small>desde el {new Date(l.created_at).toLocaleDateString('es-ES')}{l.avisada_at ? ` · avisado de plaza libre el ${new Date(l.avisada_at).toLocaleDateString('es-ES')}` : ''}</small></p>
                     ))}
                   </>}
                 </div>

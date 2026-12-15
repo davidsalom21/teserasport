@@ -14,8 +14,8 @@ const FILTROS = [
 ]
 
 export const SELECT_SOLICITUD =
-  '*, personas(*), productos(*), bonificaciones(*), documentos(*), abono:abonos!solicitudes_abono_id_fkey(*, productos(*)), grupo:grupos(*)'
-const TIPO = { alta: 'Alta', baja: 'Baja', cambio: 'Cambio', renovacion: 'Renovación', curso: 'Curso' }
+  '*, personas(*), productos(*), bonificaciones(*), documentos(*), abono:abonos!solicitudes_abono_id_fkey(*, productos(*)), grupo:grupos(*), inscripcion:inscripciones!solicitudes_inscripcion_id_fkey(*)'
+const TIPO = { alta: 'Alta', baja: 'Baja', cambio: 'Cambio', renovacion: 'Renovación', curso: 'Curso', baja_curso: 'Baja de curso' }
 
 export default function Recepcion({ catalogo, user }) {
   const [seccion, setSeccion] = useState('solicitudes')
@@ -87,8 +87,8 @@ function Solicitudes({ catalogo, user }) {
               </span>
               <span className="col-producto">
                 <span className={`tipo ${s.tipo}`}>{TIPO[s.tipo]}</span>{' '}
-                {s.tipo === 'baja' ? s.abono?.productos.nombre : s.tipo === 'curso' ? `${s.grupo?.nivel} · ${s.grupo?.codigo}` : s.productos?.nombre}
-                <small>{s.tipo === 'curso' ? `${grupoTexto(s.grupo)} · desde ${new Date(s.inicio_curso + 'T12:00').toLocaleDateString('es-ES')}` : s.tipo === 'baja'
+                {s.tipo === 'baja' ? s.abono?.productos.nombre : ['curso', 'baja_curso'].includes(s.tipo) ? `${s.grupo?.nivel} · ${s.grupo?.codigo}` : s.productos?.nombre}
+                <small>{s.tipo === 'curso' ? `${grupoTexto(s.grupo)} · desde ${new Date(s.inicio_curso + 'T12:00').toLocaleDateString('es-ES')}` : ['baja', 'baja_curso'].includes(s.tipo)
                   ? `Último día ${new Date(s.fecha_efecto + 'T12:00').toLocaleDateString('es-ES')}${s.fuera_plazo ? ' · FUERA DE PLAZO' : ''}`
                   : `${s.productos?.temporalidad}${s.packs.length ? ` · ${s.packs.join(', ')}` : ''}`}</small>
               </span>

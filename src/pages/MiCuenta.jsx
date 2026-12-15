@@ -5,6 +5,7 @@ import Vincular from './Vincular'
 import Corregir from './Corregir'
 import Baja from './Baja'
 import Resguardo from './Resguardo'
+import BajaCurso from './BajaCurso'
 import { grupoTexto } from '../lib/cursos'
 
 const ESTADOS = {
@@ -16,7 +17,7 @@ const ESTADOS = {
   rechazada: ['Rechazada', 'rojo'],
   completada: ['Completada', 'verde'],
 }
-const TIPOS = { alta: 'Alta', baja: 'Baja', cambio: 'Cambio de abono', renovacion: 'Renovación', curso: 'Curso de natación' }
+const TIPOS = { alta: 'Alta', baja: 'Baja', cambio: 'Cambio de abono', renovacion: 'Renovación', curso: 'Curso de natación', baja_curso: 'Baja de curso' }
 const ABIERTAS = ['borrador', 'enviada', 'en_revision', 'requiere_correccion', 'aprobada']
 const hoy = new Date().toISOString().slice(0, 10)
 
@@ -29,6 +30,7 @@ export default function MiCuenta({ user, catalogo, onNueva, onCambio, onFamiliar
   const [inscripciones, setInscripciones] = useState([])
   const [vinculando, setVinculando] = useState(false)
   const [baja, setBaja] = useState(null)
+  const [bajaCurso, setBajaCurso] = useState(null)
   const [resguardo, setResguardo] = useState(null)
   const [version, setVersion] = useState(0)
   const recargar = () => setVersion(v => v + 1)
@@ -58,6 +60,8 @@ export default function MiCuenta({ user, catalogo, onNueva, onCambio, onFamiliar
   if (!solicitudes) return <p className="cargando">Cargando…</p>
   if (vinculando) return <Vincular onHecho={() => { setVinculando(false); recargar() }} onCancelar={() => setVinculando(false)} />
   if (baja) return <Baja abono={baja} persona={{ id: baja.persona_id }} onHecho={s => { setBaja(null); recargar(); setResguardo(s) }} onCancelar={() => setBaja(null)} />
+  if (bajaCurso) return <BajaCurso inscripcion={bajaCurso} nombre={familia.find(f => f.id === bajaCurso.persona_id && f.id !== persona?.id)?.nombre}
+    onHecho={s => { setBajaCurso(null); recargar(); setResguardo(s) }} onCancelar={() => setBajaCurso(null)} />
   if (resguardo) return <Resguardo solicitudId={resguardo} centro={catalogo.centro} onVolver={() => setResguardo(null)} />
 
   if (!persona) return (
@@ -113,6 +117,12 @@ export default function MiCuenta({ user, catalogo, onNueva, onCambio, onFamiliar
           <p className="detalle">{grupoTexto(i.grupos)}</p>
           <p className="detalle">{i.grupos.temporalidad === 'trimestral' ? `Pagado hasta el ${fecha(i.fin_periodo)} · se renueva cada trimestre` : `Hasta el ${fecha(i.fin_periodo)}`}
             {i.tarifa !== 'general' ? ` · tarifa ${i.tarifa === 'hermano' ? 'de hermano' : 'de abonado'}` : ''}</p>
+          {i.estado === 'baja_solicitada'
+            ? <span className="etiqueta naranja">Baja confirmada · último día {fecha(i.baja_efecto)}</span>
+            : solicitudes.some(s => s.inscripcion_id === i.id && ABIERTAS.includes(s.estado))
+              ? <p className="nota">Tienes una petición de baja en curso.</p>
+              : (i.grupos.temporalidad === 'trimestral' || i.fecha_inicio > hoy) &&
+                <div className="acciones pequeno"><button className="boton secundario peligro" onClick={() => setBajaCurso(i)}>Darme de baja del curso</button></div>}
         </article>
       ))}
       {susAbonos.map(a => {
@@ -140,7 +150,7 @@ export default function MiCuenta({ user, catalogo, onNueva, onCambio, onFamiliar
       {susSolicitudes.length > 0 && <h2>Solicitudes</h2>}
       {susSolicitudes.map(s => {
         const [texto, color] = ESTADOS[s.estado]
-        const titulo = s.tipo === 'baja' ? s.abono?.productos?.nombre : s.tipo === 'curso' ? s.grupo?.nivel : s.productos?.nombre
+        const titulo = s.tipo === 'baja' ? s.abono?.productos?.nombre : ['curso', 'baja_curso'].includes(s.tipo) ? s.grupo?.nivel : s.productos?.nombre
         return (
           <article key={s.id} className="tarjeta solicitud">
             <span className="sobretitulo">{TIPOS[s.tipo]}</span>
@@ -149,7 +159,7 @@ export default function MiCuenta({ user, catalogo, onNueva, onCambio, onFamiliar
               {s.precio != null && <span className="precio-peq">{euros(s.precio)}</span>}
             </div>
             <p className="detalle">
-              {s.tipo === 'baja' ? `Termina el ${fecha(s.fecha_efecto)}${s.fuera_plazo ? ' (fuera de plazo: lo decide recepción)' : ''}`
+              {['baja', 'baja_curso'].includes(s.tipo) ? `Último día ${fecha(s.fecha_efecto)}${s.fuera_plazo ? ' (fuera de plazo: lo decide recepción)' : ''}`
                 : s.tipo === 'cambio' ? `Desde el día siguiente al ${fecha(s.fecha_efecto)}`
                 : s.tipo === 'curso' ? `${s.grupo ? grupoTexto(s.grupo) : ''} · empieza el ${fecha(s.inicio_curso)}`
                 : `${s.productos?.temporalidad}${s.packs.length ? ` · ${s.packs.join(', ')}` : ''}${s.bonificaciones ? ` · ${s.bonificaciones.nombre}` : ''}`}
@@ -165,7 +175,7 @@ export default function MiCuenta({ user, catalogo, onNueva, onCambio, onFamiliar
             {s.estado === 'aprobada' && s.reserva_hasta &&
               <p className="aviso ok">Tienes la plaza reservada <strong>hasta el {fecha(s.reserva_hasta)}</strong>. Si no pasas antes, se anula y la plaza queda libre.</p>}
             {s.estado === 'rechazada' && s.motivo_correccion && <p className="aviso naranja">{s.motivo_correccion}</p>}
-            {s.tipo === 'baja' && <button className="enlace" onClick={() => setResguardo(s.id)}>Ver resguardo</button>}
+            {['baja', 'baja_curso'].includes(s.tipo) && <button className="enlace" onClick={() => setResguardo(s.id)}>Ver resguardo</button>}
           </article>
         )
       })}

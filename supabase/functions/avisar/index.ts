@@ -1,6 +1,6 @@
 // Envía al usuario un correo cuando su solicitud cambia de estado.
 // La llama la app después de cada cambio; solo envía una vez por estado.
-// Con { pendientes: true } (lo llama la tarea nocturna) envía los avisos de reservas caducadas.
+// Con { pendientes: true } (lo llama la tarea nocturna) envía los avisos de reservas caducadas y de la lista de espera.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
 const URL = Deno.env.get('SUPABASE_URL')!
@@ -27,7 +27,7 @@ function mensaje(estado: string, s: any, centro: string) {
   const motivo = s.motivo_correccion ? `<p style="background:#fdf0e1;padding:12px;border-radius:8px">${esc(s.motivo_correccion)}</p>` : ''
   const actual = s.abono ? `${s.abono.productos.nombre} (${s.abono.productos.temporalidad})` : ''
   const DIAS: Record<string, string> = { lunes: 'lunes', martes: 'martes', miercoles: 'miércoles', jueves: 'jueves', viernes: 'viernes', sabado: 'sábado' }
-  const nuevo = s.tipo === 'curso' && s.grupo
+  const nuevo = (s.tipo === 'curso' || s.tipo === 'baja_curso') && s.grupo
     ? `curso ${s.grupo.nivel} (${s.grupo.dias.map((d: string) => DIAS[d] || d).join(' y ')} a las ${s.grupo.hora_inicio.slice(0, 5)}) para ${s.personas.nombre}`
     : s.productos ? `${s.productos.nombre} (${s.productos.temporalidad})` : ''
   const ref = s.id.slice(0, 8).toUpperCase()
@@ -52,6 +52,20 @@ function mensaje(estado: string, s: any, centro: string) {
       asunto: 'Baja confirmada',
       cuerpo: `<p>Tu baja de <strong>${esc(actual)}</strong> está confirmada.</p>
                <p>Puedes seguir viniendo hasta el <strong>${fecha(s.fecha_efecto)}</strong>. Después no se te cobrará nada más.</p>
+               <p style="color:#7a8d90;font-size:13px">Este correo sirve como resguardo de la baja. Referencia ${ref}, pedida el ${fecha(s.created_at.slice(0, 10))}.</p>`,
+    }
+  }
+
+  if (s.tipo === 'baja_curso') switch (estado) {
+    case 'enviada': return {
+      asunto: 'Hemos recibido tu petición de baja del curso',
+      cuerpo: `<p>Hemos recibido la baja del <strong>${esc(nuevo)}</strong>.</p>` + (s.fuera_plazo
+        ? `<p>La has pedido después del día 15, así que recepción decidirá si termina este trimestre o el siguiente (el ${fecha(s.fecha_efecto)}).</p>`
+        : `<p>Cuando recepción la confirme, el último día será el <strong>${fecha(s.fecha_efecto)}</strong> y no se cobrará el trimestre siguiente.</p>`),
+    }
+    case 'completada': return {
+      asunto: 'Baja del curso confirmada',
+      cuerpo: `<p>La baja del <strong>${esc(nuevo)}</strong> está confirmada. El último día es el <strong>${fecha(s.fecha_efecto)}</strong>.</p>
                <p style="color:#7a8d90;font-size:13px">Este correo sirve como resguardo de la baja. Referencia ${ref}, pedida el ${fecha(s.created_at.slice(0, 10))}.</p>`,
     }
   }
@@ -119,6 +133,20 @@ function plantilla(nombre: string, cuerpo: string, centro: string) {
     </div></div>`
 }
 
+async function correo(para: string[], nombre: string, asunto: string, cuerpo: string, centro: string) {
+  const r = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${RESEND}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      from: REMITENTE, to: para, subject: asunto,
+      html: plantilla(nombre, cuerpo, centro),
+      // Versión solo texto: los filtros de correo desconfían de los mensajes que solo llevan HTML
+      text: texto(`Hola, ${nombre}:\n\n${cuerpo}\n\nEntrar: ${WEB}\n\n${centro}`),
+    }),
+  })
+  return r.ok ? null : await r.text()
+}
+
 const SELECT = '*, personas(*), productos(nombre, temporalidad), centros(nombre), abono:abonos!solicitudes_abono_id_fkey(fin_periodo, productos(nombre, temporalidad)), grupo:grupos(nivel, codigo, dias, hora_inicio)'
 
 async function enviar(admin: any, s: any) {
@@ -129,17 +157,8 @@ async function enviar(admin: any, s: any) {
   const para = [...new Set([p.email, p.resp_email].filter(Boolean))]
   if (!para.length) return { enviado: false, motivo: 'sin correo' }
   if (!RESEND) return { enviado: false, motivo: 'falta RESEND_API_KEY' }
-  const r = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${RESEND}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      from: REMITENTE, to: para, subject: m.asunto,
-      html: plantilla(p.nombre, m.cuerpo, s.centros.nombre),
-      // Versión solo texto: los filtros de correo desconfían de los mensajes que solo llevan HTML
-      text: texto(`Hola, ${p.nombre}:\n\n${m.cuerpo}\n\nVer mi solicitud: ${WEB}\n\n${s.centros.nombre}`),
-    }),
-  })
-  if (!r.ok) return { enviado: false, motivo: await r.text() }
+  const fallo = await correo(para, p.nombre, m.asunto, m.cuerpo, s.centros.nombre)
+  if (fallo) return { enviado: false, motivo: fallo }
   await admin.from('solicitudes').update({ aviso_estado: s.estado, aviso_at: new Date().toISOString() }).eq('id', s.id)
   return { enviado: true }
 }
@@ -156,7 +175,26 @@ Deno.serve(async req => {
         .eq('estado', 'rechazada').eq('caducada', true).or('aviso_estado.is.null,aviso_estado.neq.rechazada').limit(100)
       let enviados = 0
       for (const s of data ?? []) if ((await enviar(admin, s)).enviado) enviados++
-      return json({ enviados, pendientes: (data ?? []).length })
+
+      // Lista de espera: la tarea nocturna marca a quién avisar cuando queda una plaza libre
+      const { data: espera } = await admin.from('lista_espera')
+        .select('id, personas(nombre, email, resp_email), grupos(nivel, dias, hora_inicio), centros(nombre)')
+        .eq('aviso_pendiente', true).limit(100)
+      const DIAS: Record<string, string> = { miercoles: 'miércoles', sabado: 'sábado' }
+      let espera_enviados = 0
+      for (const e of espera ?? []) {
+        const p: any = e.personas, g: any = e.grupos, c: any = e.centros
+        const para = [...new Set([p.email, p.resp_email].filter(Boolean))] as string[]
+        if (para.length && RESEND) {
+          const grupo = `${g.nivel} (${g.dias.map((d: string) => DIAS[d] || d).join(' y ')} a las ${g.hora_inicio.slice(0, 5)})`
+          const fallo = await correo(para, p.nombre, 'Se ha liberado una plaza en el curso', `<p>Ha quedado una plaza libre en el grupo <strong>${esc(grupo)}</strong>, en el que estabas en lista de espera.</p>
+            <p>Si todavía te interesa, entra en tu cuenta y apúntate. Avisamos por orden de la lista, pero la plaza es para quien se inscriba primero.</p>`, c.nombre)
+          if (fallo) continue
+          espera_enviados++
+        }
+        await admin.from('lista_espera').update({ aviso_pendiente: false }).eq('id', e.id)
+      }
+      return json({ enviados, pendientes: (data ?? []).length, espera_enviados })
     }
 
     const { solicitud_id } = body
