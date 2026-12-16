@@ -12,17 +12,19 @@ export default function Grupos({ catalogo }) {
   const [tipo, setTipo] = useState('todos')
   const [editando, setEditando] = useState(null)
   const [version, setVersion] = useState(0)
+  const [temporadaId, setTemporadaId] = useState(catalogo.temporada.id)
+  const sig = catalogo.proxima?.temporada
 
   useEffect(() => {
     (async () => {
       const [g, p] = await Promise.all([
-        supabase.from('grupos').select('*, cursos(nombre, orden)').eq('temporada_id', catalogo.temporada.id).order('nivel').order('hora_inicio'),
+        supabase.from('grupos').select('*, cursos(nombre, orden)').eq('temporada_id', temporadaId).order('nivel').order('hora_inicio'),
         supabase.rpc('plazas_grupos', { p_centro: catalogo.centro.id }),
       ])
       setGrupos(g.data || [])
       setPlazas(Object.fromEntries((p.data || []).map(x => [x.grupo_id, x])))
     })()
-  }, [version])
+  }, [version, temporadaId])
 
   async function guardar(g) {
     const { error } = await supabase.from('grupos').update({
@@ -52,6 +54,10 @@ export default function Grupos({ catalogo }) {
   return (
     <div>
       <h1>Grupos</h1>
+      {sig && <div className="pestanas estrecho">
+        <button className={temporadaId === catalogo.temporada.id ? 'activa' : ''} onClick={() => { setTemporadaId(catalogo.temporada.id); setTipo('todos') }}>{catalogo.temporada.nombre}</button>
+        <button className={temporadaId === sig.id ? 'activa' : ''} onClick={() => { setTemporadaId(sig.id); setTipo('todos') }}>{sig.nombre}</button>
+      </div>}
       <div className="filtros">
         <button className={tipo === 'todos' ? 'activo' : ''} onClick={() => setTipo('todos')}>Todos</button>
         {tipos.map(([id, c]) => <button key={id} className={tipo === id ? 'activo' : ''} onClick={() => setTipo(id)}>{c.nombre}</button>)}

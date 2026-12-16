@@ -15,6 +15,8 @@ export default function App() {
   const [rol, setRol] = useState(null)
   const [cambio, setCambio] = useState(null)
   const [para, setPara] = useState(null)
+  const [renovar, setRenovar] = useState(null)
+  const [origenGrupo, setOrigenGrupo] = useState(null)
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session))
@@ -46,15 +48,16 @@ export default function App() {
       {vista === 'recepcion' && rol
         ? <Recepcion catalogo={catalogo} user={session.user} />
         : vista === 'curso'
-          ? <Cursos catalogo={catalogo} persona={para} onTerminar={() => setVista('cuenta')} />
-        : ['alta', 'cambio', 'familiar'].includes(vista)
-          ? <Alta key={vista} catalogo={catalogo} user={session.user} cambio={vista === 'cambio' ? cambio : null}
+          ? <Cursos key={origenGrupo || 'nuevo'} catalogo={catalogo} persona={para} origenGrupo={origenGrupo} onTerminar={() => setVista('cuenta')} />
+        : ['alta', 'cambio', 'familiar', 'renovar'].includes(vista)
+          ? <Alta key={vista} catalogo={catalogo} user={session.user} cambio={vista === 'cambio' ? cambio : null} renovar={vista === 'renovar' ? renovar : null}
               para={vista === 'alta' ? para : null} familiar={vista === 'familiar'}
               onTerminar={() => setVista('cuenta')} />
           : <MiCuenta catalogo={catalogo} user={session.user}
               onNueva={p => { setPara(p); setVista('alta') }}
               onFamiliar={() => setVista('familiar')}
-              onCurso={p => { setPara(p); setVista('curso') }}
+              onCurso={(p, origen = null) => { setPara(p); setOrigenGrupo(origen); setVista('curso') }}
+              onRenovar={a => { setRenovar(a); setVista('renovar') }}
               onCambio={a => { setCambio(a); setVista('cambio') }} />}
     </Marco>
   )

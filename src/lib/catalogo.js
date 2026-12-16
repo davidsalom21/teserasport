@@ -20,20 +20,35 @@ export async function cargarCatalogo() {
   const { data: centro, error } = await supabase.from('centros').select('*').eq('slug', CENTRO_SLUG).single()
   if (error) throw error
   const [temp, serv, prod, bonos] = await Promise.all([
-    supabase.from('temporadas').select('*').eq('centro_id', centro.id).eq('activa', true).single(),
+    supabase.from('temporadas').select('*').eq('centro_id', centro.id).order('inicio'),
     supabase.from('servicios').select('*').eq('centro_id', centro.id),
     supabase.from('productos').select('*').eq('centro_id', centro.id).eq('activo', true),
     supabase.from('bonificaciones').select('*').eq('centro_id', centro.id).eq('activa', true),
   ])
   for (const r of [temp, serv, prod, bonos]) if (r.error) throw r.error
-  const temporada = temp.data
+  const temporada = temp.data.find(t => t.activa)
+  if (!temporada) throw new Error('No hay ninguna temporada activa')
+  // Temporada siguiente (recepción la ve aunque no esté publicada; las familias, solo publicada)
+  const sig = temp.data.find(t => t.inicio > temporada.inicio)
   return {
     centro,
     temporada,
     servicios: serv.data,
     productos: prod.data.filter(p => p.temporada_id === temporada.id),
     bonificaciones: bonos.data.filter(b => b.temporada_id === temporada.id),
+    proxima: sig ? {
+      temporada: sig,
+      productos: prod.data.filter(p => p.temporada_id === sig.id),
+      bonificaciones: bonos.data.filter(b => b.temporada_id === sig.id),
+    } : null,
   }
+}
+
+// Fase de la temporada siguiente para las familias: null, 'renovacion' (solo los que ya están) o 'abierta'
+export function faseProxima(catalogo, hoy = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' })) {
+  const t = catalogo.proxima?.temporada
+  if (!t || !t.publicada || !t.renovacion_desde || hoy < t.renovacion_desde) return null
+  return t.apertura_general && hoy >= t.apertura_general ? 'abierta' : 'renovacion'
 }
 
 const mismaLista = (a, b) => a.length === b.length && a.every((x, i) => x === b[i])

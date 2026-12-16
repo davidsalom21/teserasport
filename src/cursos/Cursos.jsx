@@ -1,10 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase, avisar } from '../lib/supabase'
-import { euros, fecha } from '../lib/catalogo'
+import { euros, fecha, faseProxima } from '../lib/catalogo'
 import { grupoTexto, mesesA1Oct, edadTexto, siguienteTrimestre } from '../lib/cursos'
 
 // Apuntar a una persona (normalmente un hijo) a un curso de natación
-export default function Cursos({ catalogo, persona, onTerminar }) {
+// origenGrupo: renovar la plaza en el mismo grupo para la temporada siguiente
+export default function Cursos({ catalogo, persona, onTerminar, origenGrupo = null }) {
+  const fase = faseProxima(catalogo)
+  const proxima = catalogo.proxima?.temporada
+  const [temporada, setTemporada] = useState(origenGrupo && fase ? proxima : catalogo.temporada)
+  const futura = temporada.id !== catalogo.temporada.id
   const [cursos, setCursos] = useState(null)
   const [grupos, setGrupos] = useState([])
   const [plazas, setPlazas] = useState({})
@@ -17,22 +22,28 @@ export default function Cursos({ catalogo, persona, onTerminar }) {
   const [hecho, setHecho] = useState(null)
   const [error, setError] = useState(null)
 
-  const meses = mesesA1Oct(persona.fecha_nacimiento, catalogo.temporada)
+  const meses = mesesA1Oct(persona.fecha_nacimiento, temporada)
   const hoy = new Date().toISOString().slice(0, 10)
   const proximo = siguienteTrimestre()
-  const fechaInicio = grupo?.temporalidad === 'trimestral' && inicio === 'siguiente' ? proximo : hoy
+  const fechaInicio = futura ? `${temporada.inicio.slice(0, 4)}-10-01` : grupo?.temporalidad === 'trimestral' && inicio === 'siguiente' ? proximo : hoy
 
   useEffect(() => {
     (async () => {
       const [c, g, p] = await Promise.all([
-        supabase.from('cursos').select('*').eq('temporada_id', catalogo.temporada.id).order('orden'),
-        supabase.from('grupos').select('*').eq('temporada_id', catalogo.temporada.id).eq('activo', true).order('hora_inicio'),
+        supabase.from('cursos').select('*').eq('temporada_id', temporada.id).order('orden'),
+        supabase.from('grupos').select('*').eq('temporada_id', temporada.id).eq('activo', true).order('hora_inicio'),
         supabase.rpc('plazas_grupos', { p_centro: catalogo.centro.id }),
       ])
-      setCursos(c.data || []); setGrupos(g.data || [])
+      // En los días de renovación solo se ve su mismo grupo
+      const gs = (g.data || []).filter(x => !(futura && fase === 'renovacion') || x.origen_id === origenGrupo)
+      setCursos(c.data || []); setGrupos(gs)
       setPlazas(Object.fromEntries((p.data || []).map(x => [x.grupo_id, x])))
+      if (futura && origenGrupo) {
+        const suyo = gs.find(x => x.origen_id === origenGrupo)
+        if (suyo) { setElegido(suyo.curso_id); setTemp(suyo.temporalidad); setGrupo(suyo) }
+      }
     })()
-  }, [])
+  }, [temporada.id])
 
   // Cursos de su edad que tienen algún grupo abierto (un adulto puede elegir entre varias actividades)
   const posibles = useMemo(() => (cursos || []).filter(c =>
@@ -85,7 +96,13 @@ export default function Cursos({ catalogo, persona, onTerminar }) {
   return (
     <div>
       <button className="enlace" onClick={onTerminar}>← Volver</button>
-      <h1>Cursos para {persona.nombre}</h1>
+      <h1>{futura && origenGrupo ? `Plaza para ${temporada.nombre}` : `Cursos para ${persona.nombre}`}</h1>
+      {fase === 'abierta' && !origenGrupo && <div className="pestanas estrecho">
+        {[catalogo.temporada, proxima].map(t => <button key={t.id} className={temporada.id === t.id ? 'activa' : ''}
+          onClick={() => { setTemporada(t); setGrupo(null); setElegido(null); setCursos(null) }}>{t.nombre}</button>)}
+      </div>}
+      {futura && fase === 'renovacion' && <p className="aviso azul">Hasta el {fecha(proxima.apertura_general)} tienes preferencia para seguir en tu mismo grupo
+        la temporada que viene. Si el monitor recomienda cambiar de nivel, el grupo nuevo se reserva a partir de ese día, cuando se abren las plazas para todos.</p>}
       {meses == null && <p className="aviso naranja">Falta la fecha de nacimiento de {persona.nombre}. Hace falta para saber a qué curso le toca.</p>}
       {meses != null && !posibles.length && <p className="aviso naranja">Con {edadTexto(meses)} a 1 de octubre no hay cursos para su edad.</p>}
       {posibles.length > 1 && <>
@@ -132,7 +149,8 @@ export default function Cursos({ catalogo, persona, onTerminar }) {
         <div className="tarjeta resumen">
           <h2>{grupo.nivel}</h2>
           <div className="fila"><span>Horario</span><strong>{grupoTexto(grupo)}</strong></div>
-          {grupo.temporalidad === 'trimestral' && (
+          {futura && <div className="fila"><span>Empieza</span><strong>{fecha(fechaInicio)}</strong></div>}
+          {grupo.temporalidad === 'trimestral' && !futura && (
             <label>¿Cuándo empieza?
               <select value={inicio} onChange={e => setInicio(e.target.value)}>
                 <option value="ahora">Ya, este trimestre</option>

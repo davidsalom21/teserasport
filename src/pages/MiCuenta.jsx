@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { euros, fecha } from '../lib/catalogo'
+import { euros, fecha, faseProxima } from '../lib/catalogo'
 import Vincular from './Vincular'
 import Corregir from './Corregir'
 import Baja from './Baja'
@@ -21,7 +21,9 @@ const TIPOS = { alta: 'Alta', baja: 'Baja', cambio: 'Cambio de abono', renovacio
 const ABIERTAS = ['borrador', 'enviada', 'en_revision', 'requiere_correccion', 'aprobada']
 const hoy = new Date().toISOString().slice(0, 10)
 
-export default function MiCuenta({ user, catalogo, onNueva, onCambio, onFamiliar, onCurso }) {
+export default function MiCuenta({ user, catalogo, onNueva, onCambio, onFamiliar, onCurso, onRenovar }) {
+  const fase = faseProxima(catalogo)
+  const proxima = catalogo.proxima?.temporada
   const [persona, setPersona] = useState(null)      // titular de la cuenta
   const [familia, setFamilia] = useState([])         // titular + familiares
   const [elegida, setElegida] = useState(null)
@@ -33,6 +35,7 @@ export default function MiCuenta({ user, catalogo, onNueva, onCambio, onFamiliar
   const [bajaCurso, setBajaCurso] = useState(null)
   const [resguardo, setResguardo] = useState(null)
   const [version, setVersion] = useState(0)
+  const [gruposNuevos, setGruposNuevos] = useState([])
   const recargar = () => setVersion(v => v + 1)
 
   useEffect(() => {
@@ -45,15 +48,20 @@ export default function MiCuenta({ user, catalogo, onNueva, onCambio, onFamiliar
       if (!p) return setSolicitudes([])
       const ids = todas.map(x => x.id)
       const { data } = await supabase.from('solicitudes')
-        .select('*, productos(nombre, temporalidad), bonificaciones(nombre, codigo, documento_requerido), abono:abonos!solicitudes_abono_id_fkey(fin_periodo, productos(nombre, temporalidad)), grupo:grupos(nivel, dias, hora_inicio, hora_fin, temporalidad)')
+        .select('*, productos(nombre, temporalidad, temporada_id), bonificaciones(nombre, codigo, documento_requerido), abono:abonos!solicitudes_abono_id_fkey(fin_periodo, productos(nombre, temporalidad)), grupo:grupos(nivel, dias, hora_inicio, hora_fin, temporalidad)')
         .in('persona_id', ids).order('created_at', { ascending: false })
       setSolicitudes(data || [])
       const { data: ab } = await supabase.from('abonos').select('*, productos(nombre, temporalidad)')
         .in('persona_id', ids).neq('estado', 'baja').order('fecha_inicio')
       setAbonos((ab || []).filter(a => !a.baja_efecto || a.baja_efecto >= hoy))
-      const { data: ins } = await supabase.from('inscripciones').select('*, grupos(nivel, dias, hora_inicio, hora_fin, temporalidad)')
+      const { data: ins } = await supabase.from('inscripciones').select('*, grupos(nivel, dias, hora_inicio, hora_fin, temporalidad, temporada_id)')
         .in('persona_id', ids).neq('estado', 'baja').order('fecha_inicio')
       setInscripciones(ins || [])
+      if (fase && ins?.length) {   // grupos de la temporada siguiente que vienen de los suyos
+        const { data: gn } = await supabase.from('grupos').select('id, origen_id').eq('temporada_id', proxima.id)
+          .in('origen_id', ins.map(i => i.grupo_id))
+        setGruposNuevos(gn || [])
+      }
     })()
   }, [user.id, version])
 
@@ -112,6 +120,20 @@ export default function MiCuenta({ user, catalogo, onNueva, onCambio, onFamiliar
       )}
       {susCursos.map(i => (
         <article key={i.id} className="tarjeta abono curso-card">
+          {(() => {
+            const nuevo = gruposNuevos.find(g => g.origen_id === i.grupo_id)
+            if (!nuevo || i.grupos.temporada_id === proxima?.id) return null
+            const yaEsta = inscripciones.some(x => x.grupo_id === nuevo.id && x.persona_id === i.persona_id)
+              || solicitudes.some(s => s.grupo_id === nuevo.id && s.persona_id === i.persona_id && s.estado !== 'rechazada')
+            return yaEsta
+              ? <p className="aviso ok">Plaza para {proxima.nombre} reservada.</p>
+              : <div className="aviso azul renovar">
+                  <p><strong>Renovación {proxima.nombre}.</strong> {fase === 'renovacion'
+                    ? `Hasta el ${fecha(proxima.apertura_general)} tienes preferencia para reservar plaza en este mismo grupo. Después se abre para todos.`
+                    : 'Ya se ha abierto para todos: reserva cuanto antes si quieres seguir en este grupo.'}</p>
+                  <button className="boton" onClick={() => onCurso(actual, i.grupo_id)}>Reservar plaza para {proxima.nombre}</button>
+                </div>
+          })()}
           <span className="sobretitulo">{i.fecha_inicio > hoy ? `Curso · empieza el ${fecha(i.fecha_inicio)}` : 'Curso'}</span>
           <div className="fila"><strong>{i.grupos.nivel}</strong><span className="precio-peq">{euros(i.precio)}</span></div>
           <p className="detalle">{grupoTexto(i.grupos)}</p>
@@ -129,6 +151,9 @@ export default function MiCuenta({ user, catalogo, onNueva, onCambio, onFamiliar
         const futuro = a.fecha_inicio > hoy
         const enCurso = solicitudes.some(s => s.abono_id === a.id && ABIERTAS.includes(s.estado))
         const anual = a.productos.temporalidad === 'anual'
+        const renovado = abonos.some(x => x.persona_id === a.persona_id && x.temporada_id === proxima?.id)
+          || solicitudes.some(s => s.persona_id === a.persona_id && s.productos?.temporada_id === proxima?.id && s.estado !== 'rechazada')
+        const puedeRenovar = fase && a.temporada_id === catalogo.temporada.id && !renovado
         return (
           <article key={a.id} className="tarjeta abono">
             <span className="sobretitulo">{futuro ? `Tu próximo abono · desde el ${fecha(a.fecha_inicio)}` : 'Tu abono'}</span>
@@ -143,6 +168,10 @@ export default function MiCuenta({ user, catalogo, onNueva, onCambio, onFamiliar
                   <button className="boton secundario" onClick={() => onCambio(a)}>Cambiar de abono</button>
                   <button className="boton secundario peligro" onClick={() => setBaja(a)}>Darme de baja</button>
                 </div>)}
+            {puedeRenovar && <div className="aviso azul renovar">
+              <p><strong>Renueva para {proxima.nombre}.</strong> Hazlo desde aquí y te ahorras la cola de septiembre.</p>
+              <button className="boton" onClick={() => onRenovar(a)}>Renovar mi abono</button>
+            </div>}
           </article>
         )
       })}

@@ -94,7 +94,7 @@ function mensaje(estado: string, s: any, centro: string) {
     cuerpo: `<p>La plaza en el <strong>${esc(nuevo)}</strong> está confirmada. ¡Nos vemos en el agua el ${fecha(s.inicio_curso)}!</p>`,
   }
 
-  const abono = s.tipo === 'alta' || s.tipo === 'curso' ? nuevo : s.tipo === 'cambio' ? `cambio a ${nuevo}` : `baja de ${actual}`
+  const abono = s.tipo === 'alta' || s.tipo === 'curso' ? nuevo : s.tipo === 'renovacion' ? `renovación (${nuevo})` : s.tipo === 'cambio' ? `cambio a ${nuevo}` : `baja de ${actual}`
   switch (estado) {
     case 'enviada': return {
       asunto: 'Hemos recibido tu solicitud',

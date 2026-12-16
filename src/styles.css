@@ -257,3 +257,8 @@ label.tarjeta { margin: 12px 0; }
 .editar-grupo .acciones, .editar-grupo .check { grid-column: 1 / -1; }
 .editar-grupo .check { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; text-align: left; gap: 8px; }
 .editar-grupo .check input { width: auto; }
+.formulario { display: grid; gap: 12px; margin-bottom: 16px; }
+.formulario label small { display: block; color: var(--tinta-2); font-weight: 400; margin-top: 4px; }
+.formulario .acciones { margin-top: 4px; }
+.aviso.renovar p { margin: 0 0 10px; }
+.aviso.renovar .boton { width: 100%; }

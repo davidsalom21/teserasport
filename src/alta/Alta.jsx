@@ -9,23 +9,26 @@ import { enviarAlta } from './enviar'
 
 
 // para: ficha a la que va el alta (titular o familiar ya creado); familiar: alta de un familiar nuevo
-export default function Alta({ catalogo, user, onTerminar, cambio = null, para = null, familiar = false }) {
+// renovar: abono de esta temporada que se renueva para la siguiente (catálogo de la temporada nueva)
+export default function Alta({ catalogo: catalogoActual, user, onTerminar, cambio = null, para = null, familiar = false, renovar = null }) {
+  const catalogo = renovar ? { ...catalogoActual, ...catalogoActual.proxima } : catalogoActual
+  const previo = cambio || renovar
   // En un cambio de abono los datos personales ya están: se salta ese paso
-  const PASOS = cambio ? ['Abono', 'Descuento', 'Revisar'] : ['Abono', familiar || para?.gestionada_por ? 'Sus datos' : 'Tus datos', 'Descuento', 'Revisar']
-  const pasoReal = i => cambio && i >= 1 ? i + 1 : i
+  const PASOS = previo ? ['Abono', 'Descuento', 'Revisar'] : ['Abono', familiar || para?.gestionada_por ? 'Sus datos' : 'Tus datos', 'Descuento', 'Revisar']
+  const pasoReal = i => previo && i >= 1 ? i + 1 : i
   const [paso, setPaso] = useState(0)
   const [sel, setSel] = useState(() => {
     const base = { temporalidad: 'mensual', modalidad: 'general', todoIncluido: false, piscina: true, gimnasio: false, balneario: false, packs: [] }
-    const actual = cambio && catalogo.productos.find(p => p.id === cambio.producto_id)
+    const actual = previo && catalogoActual.productos.find(p => p.id === previo.producto_id)
     if (!actual) return base
     return { ...base, temporalidad: actual.temporalidad, modalidad: actual.modalidad, todoIncluido: actual.tipo === 'todo_incluido',
       piscina: actual.usos_libres.includes('piscina'), gimnasio: actual.usos_libres.includes('gimnasio'),
-      balneario: actual.usos_libres.includes('balneario'), packs: cambio.packs }
+      balneario: actual.usos_libres.includes('balneario'), packs: previo.packs }
   })
   const [datos, setDatos] = useState({ ...DATOS_VACIOS, email: familiar ? '' : user.email })
   const [relacion, setRelacion] = useState('hijo/a')
   const [personaId, setPersonaId] = useState(null)
-  const [bonoId, setBonoId] = useState(cambio?.bonificacion_id ?? null)
+  const [bonoId, setBonoId] = useState(renovar ? catalogo.bonificaciones.find(b => b.origen_id === renovar.bonificacion_id)?.id ?? null : cambio?.bonificacion_id ?? null)
   const [archivo, setArchivo] = useState(null)
   const [rgpd, setRgpd] = useState(false)
   const [enviando, setEnviando] = useState(false)
@@ -36,6 +39,11 @@ export default function Alta({ catalogo, user, onTerminar, cambio = null, para =
   useEffect(() => {
     const rellenar = data => setDatos(d => Object.fromEntries(Object.keys(d).map(k => [k, data[k] ?? d[k]])))
     if (cambio) { setPersonaId(cambio.persona_id); return }
+    if (renovar) {   // la ficha no se toca, pero hace falta la edad para los descuentos
+      setPersonaId(renovar.persona_id)
+      supabase.from('personas').select('*').eq('id', renovar.persona_id).single().then(({ data }) => data && rellenar(data))
+      return
+    }
     if (para) { setPersonaId(para.id); rellenar(para); return }
     supabase.from('personas').select('*').eq('auth_user_id', user.id).maybeSingle().then(({ data: t }) => {
       if (!t) return
@@ -78,7 +86,7 @@ export default function Alta({ catalogo, user, onTerminar, cambio = null, para =
     if (paso < PASOS.length - 1) { setPaso(paso + 1); window.scrollTo(0, 0); return }
     setEnviando(true)
     try {
-      await enviarAlta({ catalogo, user, personaId, datos, producto, sel, bono, archivo, cambio, familiar, relacion })
+      await enviarAlta({ catalogo, user, personaId, datos, producto, sel, bono, archivo, cambio, renovar, familiar, relacion })
       setHecho(true)
     } catch (e) {
       setError(e.message)
@@ -90,7 +98,7 @@ export default function Alta({ catalogo, user, onTerminar, cambio = null, para =
   if (hecho) return (
     <div className="vacio">
       <div className="sello">✓</div>
-      <h1>{cambio ? 'Cambio enviado' : 'Solicitud enviada'}</h1>
+      <h1>{cambio ? 'Cambio enviado' : renovar ? 'Renovación enviada' : 'Solicitud enviada'}</h1>
       <p className="entradilla">Recepción la revisará. Te avisaremos por correo cuando puedas pasar a recoger tu pulsera con el DNI.</p>
       <p className="nota">Te acabamos de enviar un correo de confirmación. Si no lo ves, revisa la carpeta de spam o «No deseado» y márcalo como «No es spam» para recibir bien los siguientes avisos.</p>
       <button className="boton" onClick={onTerminar}>Ver mis solicitudes</button>
@@ -105,6 +113,9 @@ export default function Alta({ catalogo, user, onTerminar, cambio = null, para =
 
       {cambio && paso === 0 && <p className="aviso azul">Ahora tienes <strong>{cambio.productos.nombre}</strong> ({cambio.productos.temporalidad}).
         Elige cómo quieres que sea a partir del próximo periodo.</p>}
+      {renovar && paso === 0 && <p className="aviso azul">Renovación para la temporada <strong>{catalogo.temporada.nombre}</strong>.
+        Te hemos puesto el abono que tienes ahora ({renovar.productos.nombre}, {renovar.productos.temporalidad}); puedes cambiarlo.
+        Empieza el {new Date(catalogo.temporada.inicio + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })}.</p>}
       {paso === 0 && <PasoAbono sel={sel} setSel={setSel} catalogo={catalogo} producto={producto} />}
       {pasoReal(paso) === 1 && familiar && (
         <label className="tarjeta">¿Quién es?
@@ -117,7 +128,7 @@ export default function Alta({ catalogo, user, onTerminar, cambio = null, para =
       {pasoReal(paso) === 1 && <PasoDatos datos={datos} setDatos={setDatos} edad={edad} errores={erroresPaso1} familiar={familiar || !!para?.gestionada_por} />}
       {pasoReal(paso) === 2 && <PasoDescuento posibles={posibles} bonoId={bonoId} setBonoId={setBonoId}
         producto={producto} productos={productos} archivo={archivo} setArchivo={setArchivo} />}
-      {pasoReal(paso) === 3 && <PasoRevisar cambio={cambio} efecto={efecto} mismo={mismo} producto={producto} sel={sel} bono={bono} precio={precio} datos={datos}
+      {pasoReal(paso) === 3 && <PasoRevisar renovacion={renovar ? catalogo.temporada : null} cambio={cambio} efecto={efecto} mismo={mismo} producto={producto} sel={sel} bono={bono} precio={precio} datos={datos}
         archivo={archivo} rgpd={rgpd} setRgpd={setRgpd} centro={catalogo.centro} />}
 
       {error && <p className="aviso error">{error}</p>}

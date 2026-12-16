@@ -1,6 +1,6 @@
 import { euros, TEMPORALIDADES, MODALIDADES } from '../lib/catalogo'
 
-export default function PasoRevisar({ producto, sel, bono, precio, datos, archivo, rgpd, setRgpd, centro, cambio, efecto, mismo }) {
+export default function PasoRevisar({ producto, sel, bono, precio, datos, archivo, rgpd, setRgpd, centro, cambio, efecto, mismo, renovacion = null }) {
   const temp = TEMPORALIDADES.find(t => t.id === producto.temporalidad)?.nombre
   const moda = MODALIDADES.find(m => m.id === producto.modalidad)?.nombre
 
@@ -26,6 +26,9 @@ export default function PasoRevisar({ producto, sel, bono, precio, datos, archiv
         <Fila k="Correo" v={datos.email} />
       </div>
 
+      {renovacion && <p className="aviso azul">Es tu abono para la temporada {renovacion.nombre}: empieza el
+        <strong> {new Date(renovacion.inicio + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })}</strong>.
+        Cuando recepción lo apruebe, tendrás unos días para pasar a pagarlo.</p>}
       {cambio ? <>
         {mismo && <p className="aviso naranja">Es igual que el abono que ya tienes. Cambia algo para poder enviarlo.</p>}
         {efecto && <p className="aviso azul">
@@ -41,7 +44,7 @@ export default function PasoRevisar({ producto, sel, bono, precio, datos, archiv
         <li>Te avisamos cuando esté aprobada.</li>
         <li>Pasas por recepción con el DNI: pagas con tarjeta o domiciliación y te dan la pulsera.</li>
       </ol>
-      <p className="nota">La plaza queda reservada cuando se paga. Para darte de baja hay que avisar como muy tarde el día 24 del último mes.</p>
+      <p className="nota">Cuando se apruebe tendrás unos días para pasar a pagar. Para darte de baja hay que avisar como muy tarde el día 24 del último mes.</p>
       </>}
 
       <label className="casilla">

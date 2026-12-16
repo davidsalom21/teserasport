@@ -1,0 +1,11 @@
+-- Renovación de temporada (junio). Resumen de lo aplicado en Supabase (022 y 023):
+--   temporadas: renovacion_desde, apertura_general, publicada
+--   origen_id en cursos, grupos, productos y bonificaciones (de qué fila de la temporada anterior viene)
+--   preparar_temporada(centro, nombre, inicio, fin): solo admin; copia cursos+tarifas, grupos, productos y descuentos
+--     de la temporada activa en una nueva sin publicar (renovación desde el 1/6, apertura general el 21/6 por defecto)
+--   validar_curso: en una temporada futura, si no es personal: hace falta publicada y renovacion_desde <= hoy;
+--     antes de apertura_general solo puede reservar quien está en el grupo origen; el curso empieza el 1/10
+--   validar_solicitud: un abono de una temporada futura es tipo 'renovacion', solo publicada y desde renovacion_desde, sin duplicados
+--   crear_abono: la renovación crea el abono desde el inicio de la temporada nueva
+--   tarea_diaria: activa la temporada nueva el día que empieza
+--   subir_precios_temporada(temporada, %): solo admin y solo temporadas que no han empezado
