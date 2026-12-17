@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { euros, fecha } from '../lib/catalogo'
 import NuevoAbonado from './NuevoAbonado'
+import Renovar from './Renovar'
 
 export default function Abonados({ catalogo }) {
   const [buscar, setBuscar] = useState('')
   const [lista, setLista] = useState(null)
   const [nuevo, setNuevo] = useState(false)
   const [codigos, setCodigos] = useState({})
+  const [renovar, setRenovar] = useState(null)
 
   async function cargar(q = buscar) {
     let consulta = supabase.from('personas')
@@ -27,6 +29,7 @@ export default function Abonados({ catalogo }) {
     setCodigos(c => ({ ...c, [id]: data }))
   }
 
+  if (renovar) return <Renovar persona={renovar} onVolver={() => { setRenovar(null); cargar() }} />
   if (nuevo) return <NuevoAbonado catalogo={catalogo} onVolver={() => { setNuevo(false); cargar() }} />
 
   return (
@@ -54,6 +57,7 @@ export default function Abonados({ catalogo }) {
                 )) : <small>Sin abono activo</small>}
               </span>
               <span className="col-extra">
+                {catalogo.proxima && <button className="boton pequeno" onClick={() => setRenovar(p)}>Renovar</button>}
                 {!p.auth_user_id && (codigos[p.id]
                   ? <span className="codigo">{codigos[p.id]}<small>válido 7 días</small></span>
                   : <button className="enlace" onClick={() => codigo(p.id)}>Código para la app</button>)}

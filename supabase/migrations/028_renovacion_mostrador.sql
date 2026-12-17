@@ -1,0 +1,7 @@
+-- Renovación rápida en el mostrador. Resumen de lo aplicado en Supabase:
+--   renovables_mostrador(persona): abonos y cursos de la persona y de su familia (familia_id) en la temporada activa,
+--     con su equivalente en la temporada siguiente (origen_id), descuento equivalente, precio, plazas libres
+--     (por día si va un solo día), si ya está renovado y si el descuento pide justificante nuevo. Solo personal.
+--   renovar_mostrador(items, cobrado): crea las solicitudes (renovacion / curso en el grupo equivalente, mismos días)
+--     revisadas por quien está en recepción; cobrado = completada (abono con origen 'recepcion'), si no = aprobada
+--     con los días de reserva para pagar. Bloquea duplicados. Solo personal.

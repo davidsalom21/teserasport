@@ -291,3 +291,15 @@ label.tarjeta { margin: 12px 0; }
 .pestanas button { white-space: nowrap; flex-shrink: 0; }
 .aviso.gris { background: #efede8; color: #555; }
 .solicitud > .enlace { margin-left: 12px; }
+
+/* Renovación en el mostrador */
+.boton.pequeno { min-height: 34px; padding: 6px 14px; font-size: .85rem; }
+.renovar-mostrador .tabla-fila.renovable { grid-template-columns: 28px 1.2fr 1.6fr auto; cursor: pointer; align-items: start; }
+.renovar-mostrador .tabla-fila.renovable input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--tinta); }
+.renovar-mostrador .col-producto .etiqueta { margin: 6px 6px 0 0; display: inline-block; }
+@media (max-width: 720px) {
+  .renovar-mostrador .tabla-fila.renovable { grid-template-columns: 28px 1fr auto; }
+  .renovar-mostrador .tabla-fila.renovable .col-nombre { grid-row: 1; grid-column: 2; }
+  .renovar-mostrador .tabla-fila.renovable .col-precio { grid-row: 1; grid-column: 3; }
+  .renovar-mostrador .tabla-fila.renovable .col-producto { grid-column: 2 / -1; }
+}
