@@ -1,0 +1,8 @@
+-- Un solo día de un grupo de dos días ("anual 1 día" del cuadrante). Resumen de lo aplicado en Supabase:
+--   grupos.dias_sueltos (días con número propio en DeporVision; 18 grupos, copiado de numeros_dia de AquaCurs)
+--   inscripciones.dias, inscripciones.temporalidad (la real: anual si va un solo día); solicitudes.dias
+--   precio_curso(grupo, persona, inicio, dias): un día suelto = tarifa anual de 1 sesión
+--   plazas_grupos devuelve por_dia (libres de cada día); ocupadas = día más lleno (incluye AquaCurs por día)
+--   validar_curso: comprueba el día suelto y las plazas de ese día; crear_abono guarda días y temporalidad
+--   tarea_diaria, calcular_baja_curso: usan la temporalidad de la inscripción; preparar_temporada copia dias_sueltos
+--   'avisar' v11: los correos dicen solo el día que va

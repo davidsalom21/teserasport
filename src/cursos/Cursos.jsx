@@ -50,23 +50,27 @@ export default function Cursos({ catalogo, persona, onTerminar, origenGrupo = nu
     meses != null && (c.edad_min_meses == null || meses >= c.edad_min_meses) && (c.edad_max_meses == null || meses <= c.edad_max_meses)
     && grupos.some(g => g.curso_id === c.id)), [cursos, grupos, meses])
   const curso = posibles.find(c => c.id === elegido) || (posibles.length === 1 ? posibles[0] : null)
-  const temporalidades = [...new Set(grupos.filter(g => g.curso_id === curso?.id).map(g => g.temporalidad))]
+  // Un solo día de un grupo de dos días cuenta como curso anual de 1 sesión
+  const delCurso = grupos.filter(g => g.curso_id === curso?.id)
+  const opciones = [...delCurso, ...delCurso.flatMap(g => (g.dias_sueltos || []).map(d =>
+    ({ ...g, _dia: d, _key: `${g.id}:${d}`, dias: [d], temporalidad: 'anual' })))]
+  const temporalidades = [...new Set(opciones.map(g => g.temporalidad))]
   const tempActual = temporalidades.includes(temp) ? temp : temporalidades[0]
-  const suyos = grupos.filter(g => g.curso_id === curso?.id && g.temporalidad === tempActual)
+  const suyos = opciones.filter(g => g.temporalidad === tempActual)
   const infantil = curso && curso.edad_max_meses != null
   const niveles = [...new Set(suyos.map(g => g.nivel))]
 
   useEffect(() => {
     setPrecio(null)
     if (!grupo) return
-    supabase.rpc('precio_curso', { p_grupo: grupo.id, p_persona: persona.id, p_inicio: fechaInicio }).single()
+    supabase.rpc('precio_curso', { p_grupo: grupo.id, p_persona: persona.id, p_inicio: fechaInicio, p_dias: grupo._dia ? [grupo._dia] : null }).single()
       .then(({ data, error }) => error ? setError(error.message) : setPrecio(data))
-  }, [grupo?.id, fechaInicio])
+  }, [grupo?._key || grupo?.id, fechaInicio])
 
   async function inscribir() {
     setEnviando(true); setError(null)
     const { data, error } = await supabase.from('solicitudes').insert({
-      centro_id: catalogo.centro.id, persona_id: persona.id, tipo: 'curso', grupo_id: grupo.id, inicio_curso: fechaInicio, estado: 'enviada',
+      centro_id: catalogo.centro.id, persona_id: persona.id, tipo: 'curso', grupo_id: grupo.id, inicio_curso: fechaInicio, estado: 'enviada', dias: grupo._dia ? [grupo._dia] : null,
     }).select('id').single()
     setEnviando(false)
     if (error) return setError(error.message)
@@ -128,9 +132,9 @@ export default function Cursos({ catalogo, persona, onTerminar, origenGrupo = nu
             <h2>{n}</h2>
             <div className="grupos">
               {suyos.filter(g => g.nivel === n).map(g => {
-                const pl = plazas[g.id], libres = pl?.libres ?? g.plazas
+                const pl = plazas[g.id], libres = g._dia ? (pl?.por_dia?.[g._dia] ?? g.plazas) : (pl?.libres ?? g.plazas)
                 return (
-                  <button key={g.id} className={`grupo ${grupo?.id === g.id ? 'activo' : ''} ${libres <= 0 ? 'lleno' : ''}`}
+                  <button key={g._key || g.id} className={`grupo ${(grupo?._key || grupo?.id) === (g._key || g.id) ? 'activo' : ''} ${libres <= 0 ? 'lleno' : ''}`}
                     onClick={() => libres > 0 ? setGrupo(g) : null}>
                     <strong>{grupoTexto(g)}</strong>
                     <small>{libres > 0 ? `${libres} ${libres === 1 ? 'plaza libre' : 'plazas libres'}` : 'Completo'}</small>

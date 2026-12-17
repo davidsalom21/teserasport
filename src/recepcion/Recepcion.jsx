@@ -6,7 +6,7 @@ import Abonados from './Abonados'
 import Grupos from './Grupos'
 import Temporada from './Temporada'
 import Especiales from '../especiales/Especiales'
-import { grupoTexto } from '../lib/cursos'
+import { grupoTexto, conDias } from '../lib/cursos'
 
 const FILTROS = [
   { id: 'pendientes', nombre: 'Pendientes', estados: ['enviada', 'en_revision'] },
@@ -92,7 +92,7 @@ function Solicitudes({ catalogo, user }) {
               <span className="col-producto">
                 <span className={`tipo ${s.tipo}`}>{TIPO[s.tipo]}</span>{' '}
                 {s.tipo === 'baja' ? s.abono?.productos.nombre : ['curso', 'baja_curso'].includes(s.tipo) ? `${s.grupo?.nivel} · ${s.grupo?.codigo}` : s.productos?.nombre}
-                <small>{s.tipo === 'curso' ? `${grupoTexto(s.grupo)} · desde ${new Date(s.inicio_curso + 'T12:00').toLocaleDateString('es-ES')}` : ['baja', 'baja_curso'].includes(s.tipo)
+                <small>{s.tipo === 'curso' ? `${grupoTexto(conDias(s.grupo, s.dias))} · desde ${new Date(s.inicio_curso + 'T12:00').toLocaleDateString('es-ES')}` : ['baja', 'baja_curso'].includes(s.tipo)
                   ? `Último día ${new Date(s.fecha_efecto + 'T12:00').toLocaleDateString('es-ES')}${s.fuera_plazo ? ' · FUERA DE PLAZO' : ''}`
                   : `${s.productos?.temporalidad}${s.packs.length ? ` · ${s.packs.join(', ')}` : ''}`}</small>
               </span>

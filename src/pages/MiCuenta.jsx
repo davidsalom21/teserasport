@@ -6,7 +6,7 @@ import Corregir from './Corregir'
 import Baja from './Baja'
 import Resguardo from './Resguardo'
 import BajaCurso from './BajaCurso'
-import { grupoTexto } from '../lib/cursos'
+import { grupoTexto, conDias } from '../lib/cursos'
 
 const ESTADOS = {
   borrador: ['Sin enviar', 'gris'],
@@ -64,13 +64,13 @@ export default function MiCuenta({ user, catalogo, onNueva, onCambio, onFamiliar
       const { data } = await supabase.from('solicitudes')
         .select('*, productos(nombre, temporalidad, temporada_id), bonificaciones(nombre, codigo, documento_requerido), abono:abonos!solicitudes_abono_id_fkey(fin_periodo, productos(nombre, temporalidad)), grupo:grupos(nivel, dias, hora_inicio, hora_fin, temporalidad)')
         .in('persona_id', ids).order('created_at', { ascending: false })
-      setSolicitudes(data || [])
+      setSolicitudes((data || []).map(s => ({ ...s, grupo: conDias(s.grupo, s.dias) })))
       const { data: ab } = await supabase.from('abonos').select('*, productos(nombre, temporalidad)')
         .in('persona_id', ids).neq('estado', 'baja').order('fecha_inicio')
       setAbonos((ab || []).filter(a => !a.baja_efecto || a.baja_efecto >= hoy))
       const { data: ins } = await supabase.from('inscripciones').select('*, grupos(nivel, dias, hora_inicio, hora_fin, temporalidad, temporada_id)')
         .in('persona_id', ids).neq('estado', 'baja').order('fecha_inicio')
-      setInscripciones(ins || [])
+      setInscripciones((ins || []).map(i => ({ ...i, grupos: conDias(i.grupos, i.dias, i.temporalidad) })))
       if (fase && ins?.length) {   // grupos de la temporada siguiente que vienen de los suyos
         const { data: gn } = await supabase.from('grupos').select('id, origen_id').eq('temporada_id', proxima.id)
           .in('origen_id', ins.map(i => i.grupo_id))

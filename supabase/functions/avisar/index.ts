@@ -28,7 +28,7 @@ function mensaje(estado: string, s: any, centro: string) {
   const actual = s.abono ? `${s.abono.productos.nombre} (${s.abono.productos.temporalidad})` : ''
   const DIAS: Record<string, string> = { lunes: 'lunes', martes: 'martes', miercoles: 'miércoles', jueves: 'jueves', viernes: 'viernes', sabado: 'sábado' }
   const nuevo = (s.tipo === 'curso' || s.tipo === 'baja_curso') && s.grupo
-    ? `curso ${s.grupo.nivel} (${s.grupo.dias.map((d: string) => DIAS[d] || d).join(' y ')} a las ${s.grupo.hora_inicio.slice(0, 5)}) para ${s.personas.nombre}`
+    ? `curso ${s.grupo.nivel} (${(s.dias && s.dias.length ? s.dias : s.grupo.dias).map((d: string) => DIAS[d] || d).join(' y ')} a las ${s.grupo.hora_inicio.slice(0, 5)}) para ${s.personas.nombre}`
     : s.productos ? `${s.productos.nombre} (${s.productos.temporalidad})` : ''
   const ref = s.id.slice(0, 8).toUpperCase()
   const plazo = s.reserva_hasta

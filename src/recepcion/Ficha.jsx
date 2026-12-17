@@ -3,7 +3,7 @@ import { supabase, avisar } from '../lib/supabase'
 import { euros, edadEn, MODALIDADES } from '../lib/catalogo'
 import { etiquetasTrainingym } from '../lib/etiquetas'
 import { SELECT_SOLICITUD } from './Recepcion'
-import { grupoTexto } from '../lib/cursos'
+import { grupoTexto, conDias } from '../lib/cursos'
 
 const ESTADO = {
   enviada: 'Enviada', en_revision: 'En revisión', requiere_correccion: 'Esperando corrección',
@@ -123,7 +123,7 @@ export default function Ficha({ id, user, onVolver }) {
             <section className="tarjeta resumen">
               <h2>Baja del curso</h2>
               <Fila k="Grupo" v={`${s.grupo.nivel} · ${s.grupo.codigo}`} />
-              <Fila k="Horario" v={grupoTexto(s.grupo)} />
+              <Fila k="Horario" v={grupoTexto(conDias(s.grupo, s.dias))} />
               <Fila k="Precio" v={`${euros(s.inscripcion.precio)} · ${s.grupo.temporalidad}`} />
               <Fila k={s.inscripcion.fecha_inicio > s.fecha_efecto ? 'Empezaba el' : 'Pagado hasta'}
                 v={f(s.inscripcion.fecha_inicio > s.fecha_efecto ? s.inscripcion.fecha_inicio : s.inscripcion.fin_periodo)} />
@@ -135,7 +135,7 @@ export default function Ficha({ id, user, onVolver }) {
             <section className="tarjeta resumen">
               <h2>Curso</h2>
               <Fila k="Grupo" v={`${s.grupo.nivel} · ${s.grupo.codigo}`} />
-              <Fila k="Horario" v={grupoTexto(s.grupo)} />
+              <Fila k="Horario" v={grupoTexto(conDias(s.grupo, s.dias))} />
               <Fila k="Monitor" v={s.grupo.monitor || '—'} />
               <Fila k="Empieza" v={f(s.inicio_curso)} />
               <Fila k="Tarifa" v={s.tarifa === 'hermano' ? 'Hermano' : s.tarifa === 'abonado' ? 'Abonado (−30 %)' : 'General'} />

@@ -23,3 +23,7 @@ export function siguienteTrimestre(hoy = new Date()) {
   if (m <= 9) return `${y}-10-01`
   return `${y + 1}-01-01`
 }
+
+// El grupo tal como lo hace esta persona: si va un solo día, ese día y anual
+export const conDias = (g, dias, temporalidad) => g && dias && dias.length
+  ? { ...g, dias, temporalidad: temporalidad || 'anual' } : g

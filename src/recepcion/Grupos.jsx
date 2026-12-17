@@ -94,9 +94,12 @@ export default function Grupos({ catalogo }) {
                     En AquaCurs: {Object.entries(g.ocupacion_dias || {}).map(([d, n]) => `${d === 'miercoles' ? 'miércoles' : d === 'sabado' ? 'sábado' : d} ${n}`).join(' · ')} alumnos
                     {catalogo.centro.aquacurs_sync_at ? ` (actualizado ${new Date(catalogo.centro.aquacurs_sync_at).toLocaleString('es-ES', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })})` : ''}.
                   </p>}
+                  {plazas[g.id]?.por_dia && Object.keys(plazas[g.id].por_dia).length > 1 && <p className="nota">
+                    Plazas libres por día: {Object.entries(plazas[g.id].por_dia).map(([d, n]) => `${d === 'miercoles' ? 'miércoles' : d === 'sabado' ? 'sábado' : d} ${n}`).join(' · ')}
+                    {g.dias_sueltos?.length ? ` · se puede venir solo ${g.dias_sueltos.map(d => d === 'miercoles' ? 'miércoles' : d).join(' o ')} (anual, 1 sesión)` : ''}</p>}
                   <h2>Inscritos en TeseraSport ({detalle.alumnos.length})</h2>
                   {!detalle.alumnos.length && <p className="nota">Todavía no hay inscripciones hechas en TeseraSport para este grupo.</p>}
-                  {detalle.alumnos.map(i => <p key={i.id} className="detalle">{i.personas.nombre} {i.personas.apellido1} · {i.personas.telefono || ''}{i.estado === 'baja_solicitada' ? ` · baja el ${new Date(i.baja_efecto + 'T12:00').toLocaleDateString('es-ES')}` : ''}</p>)}
+                  {detalle.alumnos.map(i => <p key={i.id} className="detalle">{i.personas.nombre} {i.personas.apellido1}{i.dias?.length ? ` · solo ${i.dias.join(' y ')}` : ''} · {i.personas.telefono || ''}{i.estado === 'baja_solicitada' ? ` · baja el ${new Date(i.baja_efecto + 'T12:00').toLocaleDateString('es-ES')}` : ''}</p>)}
                   {detalle.espera.length > 0 && <>
                     <h2>Lista de espera</h2>
                     {detalle.espera.map((l, n) => (
