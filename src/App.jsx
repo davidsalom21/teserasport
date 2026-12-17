@@ -6,6 +6,7 @@ import MiCuenta from './pages/MiCuenta'
 import Alta from './alta/Alta'
 import Recepcion from './recepcion/Recepcion'
 import Cursos from './cursos/Cursos'
+import HojaEspecial from './especiales/HojaEspecial'
 
 export default function App() {
   const [session, setSession] = useState(undefined)
@@ -35,6 +36,9 @@ export default function App() {
       })
   }, [session?.user.id, catalogo])
 
+  // Hoja de un grupo especial (colegios): se abre con un enlace y no necesita cuenta
+  const enlace = window.location.pathname.match(/^\/i\/([A-Za-z0-9]+)/)
+  if (enlace) return <Marco><HojaEspecial token={enlace[1]} /></Marco>
   if (error) return <Marco><p className="aviso error">No se ha podido cargar el catálogo: {error}</p></Marco>
   if (session === undefined || !catalogo) return <Marco><p className="cargando">Cargando…</p></Marco>
   if (!session) return <Marco><Acceso centro={catalogo.centro} /></Marco>

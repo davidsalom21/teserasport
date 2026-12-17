@@ -1,0 +1,9 @@
+-- Grupos especiales (colegios y entidades). Resumen de lo aplicado en Supabase:
+--   grupos_especiales: entidad, actividad, fechas, días, horario, plazas, precio_alumno, fecha_cobro,
+--     paga ('familia' | 'entidad'), pedir_dni, texto_autorizacion, contacto, token (enlace /i/<token>), abierto
+--   inscripciones_especiales: datos del alumno, titular, DNI titular, banco, IBAN, autorización aceptada (nombre y hora), estado
+--   RLS: solo personal del centro. Las familias no leen las tablas: usan dos funciones públicas:
+--     grupo_especial_publico(token) → datos del grupo (sin inscritos)
+--     inscribir_especial(token, datos) → valida (abierto, plazas, IBAN módulo 97, titular, autorización, duplicados) y devuelve referencia
+--   iban_valido(text); privado.borrar_bancarios_especiales: la tarea nocturna borra IBAN, banco y DNI del titular
+--     60 días después del cobro o del final de la actividad.

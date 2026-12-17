@@ -262,3 +262,30 @@ label.tarjeta { margin: 12px 0; }
 .formulario .acciones { margin-top: 4px; }
 .aviso.renovar p { margin: 0 0 10px; }
 .aviso.renovar .boton { width: 100%; }
+.error-texto { color: #b3261e; }
+@media print { .cabecera, .acciones, .boton { display: none !important; } }
+
+/* Colegios y grupos especiales */
+.fila-titulo { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.fila-titulo h1, .fila-titulo h2 { margin-bottom: 8px; }
+.etiqueta-campo { display: block; font-size: .85rem; color: var(--tinta-2); margin-bottom: 6px; }
+.enlace.peligro { color: #b3261e; }
+.enlace-caja { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+.enlace-caja code { background: var(--fondo); border: 1px solid var(--linea); border-radius: 8px; padding: 8px 10px; font-size: .85rem; word-break: break-all; flex: 1; min-width: 200px; }
+.qr { display: flex; align-items: center; gap: 16px; margin: 8px 0; }
+.qr img { width: 150px; height: 150px; border: 1px solid var(--linea); border-radius: 8px; }
+.tabla-fila.estatica { cursor: default; }
+.tabla-fila.apagada { opacity: .55; }
+.hoja-escolar { background: #fff; border: 1px solid var(--linea); border-radius: 12px; padding: 24px; margin: 16px 0; }
+.hoja-escolar dl { display: grid; grid-template-columns: 160px 1fr; gap: 6px 12px; margin: 8px 0 14px; }
+.hoja-escolar dt { color: var(--suave); }
+.hoja-escolar dd { margin: 0; border-bottom: 1px solid var(--linea); min-height: 1.3em; }
+.hoja-escolar .firma { margin-top: 28px; border: 1px solid var(--tinta); height: 80px; width: 60%; padding: 6px; font-size: .8rem; color: var(--suave); }
+@media print {
+  .no-imprimir, .pestanas, .menu { display: none !important; }
+  .hoja-escolar { border: none; page-break-after: always; margin: 0; padding: 0; }
+  .contenido { padding: 0 !important; max-width: none !important; }
+}
+.pestanas { overflow-x: auto; scrollbar-width: none; }
+.pestanas::-webkit-scrollbar { display: none; }
+.pestanas button { white-space: nowrap; flex-shrink: 0; }

@@ -5,6 +5,7 @@ import Ficha from './Ficha'
 import Abonados from './Abonados'
 import Grupos from './Grupos'
 import Temporada from './Temporada'
+import Especiales from '../especiales/Especiales'
 import { grupoTexto } from '../lib/cursos'
 
 const FILTROS = [
@@ -26,10 +27,11 @@ export default function Recepcion({ catalogo, user }) {
         <button className={seccion === 'solicitudes' ? 'activa' : ''} onClick={() => setSeccion('solicitudes')}>Solicitudes</button>
         <button className={seccion === 'abonados' ? 'activa' : ''} onClick={() => setSeccion('abonados')}>Abonados</button>
         <button className={seccion === 'grupos' ? 'activa' : ''} onClick={() => setSeccion('grupos')}>Grupos</button>
+        <button className={seccion === 'colegios' ? 'activa' : ''} onClick={() => setSeccion('colegios')}>Colegios</button>
         <button className={seccion === 'temporada' ? 'activa' : ''} onClick={() => setSeccion('temporada')}>Temporada</button>
       </div>
       {seccion === 'solicitudes' ? <Solicitudes catalogo={catalogo} user={user} />
-        : seccion === 'abonados' ? <Abonados catalogo={catalogo} /> : seccion === 'temporada' ? <Temporada catalogo={catalogo} /> : <Grupos catalogo={catalogo} />}
+        : seccion === 'abonados' ? <Abonados catalogo={catalogo} /> : seccion === 'temporada' ? <Temporada catalogo={catalogo} /> : seccion === 'colegios' ? <Especiales catalogo={catalogo} /> : <Grupos catalogo={catalogo} />}
     </div>
   )
 }
