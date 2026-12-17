@@ -12,7 +12,7 @@ const FILTROS = [
   { id: 'pendientes', nombre: 'Pendientes', estados: ['enviada', 'en_revision'] },
   { id: 'correccion', nombre: 'Esperando corrección', estados: ['requiere_correccion'] },
   { id: 'aprobadas', nombre: 'Para recoger pulsera', estados: ['aprobada'] },
-  { id: 'cerradas', nombre: 'Cerradas', estados: ['completada', 'rechazada'] },
+  { id: 'cerradas', nombre: 'Cerradas', estados: ['completada', 'rechazada', 'anulada'] },
 ]
 
 export const SELECT_SOLICITUD =

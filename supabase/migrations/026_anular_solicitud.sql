@@ -1,0 +1,6 @@
+-- 026a: nuevo estado de solicitud 'anulada' (alter type … add value, en migración aparte).
+-- 026b: solicitudes.anulada_at, anulada_por; anular_solicitud(solicitud):
+--   la propia persona (o quien la gestiona) o recepción; una solicitud no completada queda 'anulada'
+--   (si era un curso, libera la plaza); una baja confirmada (abono o curso) se deshace mientras no
+--   haya llegado su fecha de efecto. Un cambio de abono ya aplicado no se deshace aquí.
+--   La función 'avisar' (v10) envía «Baja anulada» o «Solicitud anulada».

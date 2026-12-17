@@ -7,7 +7,7 @@ import { grupoTexto } from '../lib/cursos'
 
 const ESTADO = {
   enviada: 'Enviada', en_revision: 'En revisión', requiere_correccion: 'Esperando corrección',
-  aprobada: 'Aprobada · falta recoger pulsera', rechazada: 'Rechazada', completada: 'Completada', borrador: 'Borrador',
+  aprobada: 'Aprobada · falta recoger pulsera', rechazada: 'Rechazada', completada: 'Completada', anulada: 'Anulada', borrador: 'Borrador',
 }
 
 export default function Ficha({ id, user, onVolver }) {
@@ -68,6 +68,15 @@ export default function Ficha({ id, user, onVolver }) {
 
   const modalidad = MODALIDADES.find(m => m.id === s.productos?.modalidad)?.nombre
   const f = d => d ? new Date(d + 'T12:00').toLocaleDateString('es-ES') : '—'
+  async function anularBaja() {
+    if (!confirm('¿Anular la baja? Todo seguirá como antes de pedirla.')) return
+    setOcupado(true)
+    const { error } = await supabase.rpc('anular_solicitud', { p_solicitud: s.id })
+    setOcupado(false)
+    if (error) return alert(error.message)
+    avisar(s.id)
+    cargar()
+  }
   async function alargar() {
     setOcupado(true)
     const { error } = await supabase.rpc('alargar_reserva', { p_solicitud: s.id, p_dias: 2 })
@@ -225,6 +234,12 @@ export default function Ficha({ id, user, onVolver }) {
         </p>
       )}
       {s.caducada && <p className="aviso naranja">Anulada automáticamente: no pagó dentro del plazo de reserva.</p>}
+      {s.estado === 'anulada' && <p className="aviso gris">Anulada{s.anulada_at ? ` el ${new Date(s.anulada_at).toLocaleDateString('es-ES')}` : ''}{s.anulada_por && s.anulada_por !== s.personas?.auth_user_id ? ' por recepción' : ' por la familia'}.</p>}
+      {['baja', 'baja_curso'].includes(s.tipo) && s.estado === 'completada' && s.fecha_efecto >= new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' }) && (
+        <div className="acciones">
+          <button className="boton secundario" disabled={ocupado} onClick={anularBaja}>Anular la baja: {s.tipo === 'baja' ? 'el abono' : 'el curso'} sigue activo</button>
+        </div>
+      )}
 
       {s.estado === 'aprobada' && (
         <div className="acciones">

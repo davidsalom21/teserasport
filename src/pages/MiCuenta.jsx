@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { supabase } from '../lib/supabase'
+import { supabase, avisar } from '../lib/supabase'
 import { euros, fecha, faseProxima } from '../lib/catalogo'
 import Vincular from './Vincular'
 import Corregir from './Corregir'
@@ -16,6 +16,7 @@ const ESTADOS = {
   aprobada: ['Aprobada: pasa a recoger tu pulsera', 'verde'],
   rechazada: ['Rechazada', 'rojo'],
   completada: ['Completada', 'verde'],
+  anulada: ['Anulada', 'gris'],
 }
 const TIPOS = { alta: 'Alta', baja: 'Baja', cambio: 'Cambio de abono', renovacion: 'Renovación', curso: 'Curso', baja_curso: 'Baja de curso' }
 const ABIERTAS = ['borrador', 'enviada', 'en_revision', 'requiere_correccion', 'aprobada']
@@ -37,6 +38,19 @@ export default function MiCuenta({ user, catalogo, onNueva, onCambio, onFamiliar
   const [version, setVersion] = useState(0)
   const [gruposNuevos, setGruposNuevos] = useState([])
   const recargar = () => setVersion(v => v + 1)
+  const [anulando, setAnulando] = useState(null)
+  async function anular(s, pregunta) {
+    if (!s || !confirm(pregunta)) return
+    setAnulando(s.id)
+    const { error } = await supabase.rpc('anular_solicitud', { p_solicitud: s.id })
+    setAnulando(null)
+    if (error) return alert(error.message)
+    avisar(s.id)
+    recargar()
+  }
+  // La baja confirmada de un abono o de un curso (la más reciente)
+  const bajaDe = (campo, id, tipo) => (solicitudes || []).filter(s => s[campo] === id && s.tipo === tipo && s.estado === 'completada')
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))[0]
 
   useEffect(() => {
     (async () => {
@@ -124,7 +138,7 @@ export default function MiCuenta({ user, catalogo, onNueva, onCambio, onFamiliar
             const nuevo = gruposNuevos.find(g => g.origen_id === i.grupo_id)
             if (!nuevo || i.grupos.temporada_id === proxima?.id) return null
             const yaEsta = inscripciones.some(x => x.grupo_id === nuevo.id && x.persona_id === i.persona_id)
-              || solicitudes.some(s => s.grupo_id === nuevo.id && s.persona_id === i.persona_id && s.estado !== 'rechazada')
+              || solicitudes.some(s => s.grupo_id === nuevo.id && s.persona_id === i.persona_id && !['rechazada', 'anulada'].includes(s.estado))
             return yaEsta
               ? <p className="aviso ok">Plaza para {proxima.nombre} reservada.</p>
               : <div className="aviso azul renovar">
@@ -140,7 +154,12 @@ export default function MiCuenta({ user, catalogo, onNueva, onCambio, onFamiliar
           <p className="detalle">{i.grupos.temporalidad === 'trimestral' ? `Pagado hasta el ${fecha(i.fin_periodo)} · se renueva cada trimestre` : `Hasta el ${fecha(i.fin_periodo)}`}
             {i.tarifa !== 'general' ? ` · tarifa ${i.tarifa === 'hermano' ? 'de hermano' : 'de abonado'}` : ''}</p>
           {i.estado === 'baja_solicitada'
-            ? <span className="etiqueta naranja">Baja confirmada · último día {fecha(i.baja_efecto)}</span>
+            ? <>
+                <span className="etiqueta naranja">Baja confirmada · último día {fecha(i.baja_efecto)}</span>
+                {i.baja_efecto >= hoy && bajaDe('inscripcion_id', i.id, 'baja_curso') &&
+                  <div className="acciones pequeno"><button className="boton secundario" disabled={!!anulando}
+                    onClick={() => anular(bajaDe('inscripcion_id', i.id, 'baja_curso'), `¿Anular la baja? ${i.grupos.nivel} seguirá como hasta ahora.`)}>Anular la baja</button></div>}
+              </>
             : solicitudes.some(s => s.inscripcion_id === i.id && ABIERTAS.includes(s.estado))
               ? <p className="nota">Tienes una petición de baja en curso.</p>
               : (i.grupos.temporalidad === 'trimestral' || i.fecha_inicio > hoy) &&
@@ -152,7 +171,7 @@ export default function MiCuenta({ user, catalogo, onNueva, onCambio, onFamiliar
         const enCurso = solicitudes.some(s => s.abono_id === a.id && ABIERTAS.includes(s.estado))
         const anual = a.productos.temporalidad === 'anual'
         const renovado = abonos.some(x => x.persona_id === a.persona_id && x.temporada_id === proxima?.id)
-          || solicitudes.some(s => s.persona_id === a.persona_id && s.productos?.temporada_id === proxima?.id && s.estado !== 'rechazada')
+          || solicitudes.some(s => s.persona_id === a.persona_id && s.productos?.temporada_id === proxima?.id && !['rechazada', 'anulada'].includes(s.estado))
         const puedeRenovar = fase && a.temporada_id === catalogo.temporada.id && !renovado
         return (
           <article key={a.id} className="tarjeta abono">
@@ -160,7 +179,12 @@ export default function MiCuenta({ user, catalogo, onNueva, onCambio, onFamiliar
             <div className="fila"><strong>{a.productos.nombre}</strong><span className="precio-peq">{euros(a.precio)}</span></div>
             <p className="detalle">{a.productos.temporalidad}{a.packs.length ? ` · ${a.packs.join(', ')}` : ''}</p>
             {a.estado === 'baja_solicitada'
-              ? <span className="etiqueta naranja">Termina el {fecha(a.baja_efecto)} · no se renueva</span>
+              ? <>
+                  <span className="etiqueta naranja">Termina el {fecha(a.baja_efecto)} · no se renueva</span>
+                  {a.baja_efecto >= hoy && bajaDe('abono_id', a.id, 'baja') &&
+                    <div className="acciones pequeno"><button className="boton secundario" disabled={!!anulando}
+                      onClick={() => anular(bajaDe('abono_id', a.id, 'baja'), '¿Anular la baja? El abono seguirá renovándose como hasta ahora.')}>Anular la baja</button></div>}
+                </>
               : <p className="detalle">Pagado hasta el {fecha(a.fin_periodo)}{anual ? ' · termina con la temporada y no se renueva solo' : ' · se renueva solo'}</p>}
             {a.estado === 'activo' && !futuro && !anual && (enCurso
               ? <p className="nota">Tienes una petición en curso para este abono.</p>
@@ -204,7 +228,11 @@ export default function MiCuenta({ user, catalogo, onNueva, onCambio, onFamiliar
             {s.estado === 'aprobada' && s.reserva_hasta &&
               <p className="aviso ok">Tienes la plaza reservada <strong>hasta el {fecha(s.reserva_hasta)}</strong>. Si no pasas antes, se anula y la plaza queda libre.</p>}
             {s.estado === 'rechazada' && s.motivo_correccion && <p className="aviso naranja">{s.motivo_correccion}</p>}
-            {['baja', 'baja_curso'].includes(s.tipo) && <button className="enlace" onClick={() => setResguardo(s.id)}>Ver resguardo</button>}
+            {['baja', 'baja_curso'].includes(s.tipo) && s.estado !== 'anulada' && <button className="enlace" onClick={() => setResguardo(s.id)}>Ver resguardo</button>}
+            {ABIERTAS.includes(s.estado) && <button className="enlace peligro" disabled={anulando === s.id}
+              onClick={() => anular(s, ['baja', 'baja_curso'].includes(s.tipo) ? '¿Anular esta petición de baja? Todo seguirá como hasta ahora.'
+                : s.tipo === 'curso' ? '¿Anular la inscripción? La plaza quedará libre para otra persona.' : '¿Anular esta solicitud?')}>
+              {['baja', 'baja_curso'].includes(s.tipo) ? 'Anular la baja' : s.tipo === 'curso' ? 'Anular la inscripción' : 'Anular la solicitud'}</button>}
           </article>
         )
       })}

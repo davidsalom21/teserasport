@@ -35,6 +35,15 @@ function mensaje(estado: string, s: any, centro: string) {
     ? `<p style="background:#e3f6f3;padding:12px;border-radius:8px">Tienes la plaza reservada <strong>hasta el ${fecha(s.reserva_hasta)}</strong>. Si no pasas antes, la solicitud se anulará y la plaza quedará libre.</p>`
     : ''
 
+  if (estado === 'anulada') return ['baja', 'baja_curso'].includes(s.tipo) ? {
+    asunto: 'Baja anulada',
+    cuerpo: `<p>Se ha anulado la baja de <strong>${esc(s.tipo === 'baja' ? actual : nuevo)}</strong>. Todo sigue como antes: no tienes que hacer nada más.</p>`,
+  } : {
+    asunto: 'Solicitud anulada',
+    cuerpo: `<p>Se ha anulado tu solicitud de <strong>${esc(nuevo)}</strong>.${s.tipo === 'curso' ? ' La plaza ha quedado libre.' : ''}</p>
+             <p>Si ha sido un error, puedes volver a pedirla desde tu cuenta.</p>`,
+  }
+
   if (estado === 'rechazada' && s.caducada) return {
     asunto: 'Solicitud anulada: no se ha pagado a tiempo',
     cuerpo: `<p>Tu solicitud de <strong>${esc(nuevo)}</strong> se ha anulado porque no se ha pagado ni recogido la pulsera antes del ${fecha(s.reserva_hasta)}.</p>
