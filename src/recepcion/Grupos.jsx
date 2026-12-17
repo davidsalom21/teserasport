@@ -90,8 +90,12 @@ export default function Grupos({ catalogo }) {
                       </div>
                     </div>
                   ) : <button className="enlace" onClick={() => setEditando({ ...g })}>Editar plazas, horario o monitor</button>}
-                  <h2>Alumnos ({detalle.alumnos.length})</h2>
-                  {!detalle.alumnos.length && <p className="nota">Todavía no hay inscripciones en TeseraSport para este grupo.</p>}
+                  {g.ocupadas_aquacurs > 0 && <p className="nota">
+                    En AquaCurs: {Object.entries(g.ocupacion_dias || {}).map(([d, n]) => `${d === 'miercoles' ? 'miércoles' : d === 'sabado' ? 'sábado' : d} ${n}`).join(' · ')} alumnos
+                    {catalogo.centro.aquacurs_sync_at ? ` (actualizado ${new Date(catalogo.centro.aquacurs_sync_at).toLocaleString('es-ES', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })})` : ''}.
+                  </p>}
+                  <h2>Inscritos en TeseraSport ({detalle.alumnos.length})</h2>
+                  {!detalle.alumnos.length && <p className="nota">Todavía no hay inscripciones hechas en TeseraSport para este grupo.</p>}
                   {detalle.alumnos.map(i => <p key={i.id} className="detalle">{i.personas.nombre} {i.personas.apellido1} · {i.personas.telefono || ''}{i.estado === 'baja_solicitada' ? ` · baja el ${new Date(i.baja_efecto + 'T12:00').toLocaleDateString('es-ES')}` : ''}</p>)}
                   {detalle.espera.length > 0 && <>
                     <h2>Lista de espera</h2>

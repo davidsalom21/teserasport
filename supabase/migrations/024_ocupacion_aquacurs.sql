@@ -1,0 +1,8 @@
+-- Conexión con AquaCurs, fase 1: plazas reales (solo recuentos, sin datos personales).
+-- En AquaCurs (proyecto tcgkcpnzwapvivkaleln): public.ocupacion_grupos() → (codi, dia, alumnos), ejecutable por anon.
+--   Alumno sin días = todos los días del grupo; los de un solo día y inscripcions_extra cuentan en su día.
+-- En TeseraSport: grupos.ocupadas_aquacurs (el día más lleno), grupos.ocupacion_dias, centros.aquacurs_sync_at
+--   aplicar_ocupacion_aquacurs(centro, datos): solo service_role; pone a 0 y aplica por código en la temporada activa
+--   plazas_grupos suma ocupadas_aquacurs
+--   Función 'sync-aquacurs' + cron 'teserasport-sync-aquacurs' cada hora (minuto 5).
+-- OJO fase 2: cuando TeseraSport cree alumnos en AquaCurs, ocupacion_grupos() tendrá que excluirlos para no contarlos dos veces.
