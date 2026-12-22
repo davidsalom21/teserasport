@@ -51,12 +51,43 @@ export function faseProxima(catalogo, hoy = new Date().toLocaleDateString('sv-SE
   return t.apertura_general && hoy >= t.apertura_general ? 'abierta' : 'renovacion'
 }
 
+// Productos de siempre (sin los que solo valen ciertos meses o solo para abonados)
+export const normales = productos => productos.filter(p => !p.meses && !p.requiere_abono)
+
+// Lo que se paga al empezar (misma regla que privado.importe_inicial en la base de datos).
+// tipo: 'alta', 'renovacion', 'cambio' o 'curso'; inicio: 'AAAA-MM-DD'
+export function importeInicial(precio, temporalidad, tipo, inicio, dosPlazos = false) {
+  if (precio == null) return { importe: null, nota: null }
+  if (dosPlazos) return { importe: Math.round(precio * 50) / 100, nota: 'Primer plazo: la otra mitad, antes del 30 de noviembre' }
+  if (tipo === 'alta') {
+    const [y, m, d] = inicio.split('-').map(Number)
+    if (temporalidad === 'mensual' && d >= 16) return { importe: Math.round(precio * 50) / 100, nota: 'Alta a partir del día 16: este mes se paga el 50 %' }
+    if (temporalidad === 'trimestral') {
+      const finMes = m <= 3 ? 3 : m <= 7 ? 7 : 12
+      const meses = finMes - m + 1
+      if (meses < 3) return { importe: Math.round(precio * meses / 3 * 100) / 100, nota: `Trimestre ya empezado: se cobran ${meses} de 3 meses` }
+    }
+  }
+  return { importe: Number(precio), nota: null }
+}
+
+// ¿Se puede pagar en dos plazos? Solo lo anual que empieza hasta el 30 de noviembre
+export const admiteDosPlazos = (temporalidad, inicio, temporadaInicio) =>
+  temporalidad === 'anual' && inicio <= `${temporadaInicio.slice(0, 4)}-11-30`
+
 const mismaLista = (a, b) => a.length === b.length && a.every((x, i) => x === b[i])
 
 // Traduce lo que elige el usuario a un producto del catálogo (o null si no existe)
-export function elegirProducto(productos, sel) {
+export function elegirProducto(productos, sel, hoy = new Date()) {
   const { temporalidad, todoIncluido } = sel
-  if (todoIncluido) return productos.find(p => p.tipo === 'todo_incluido' && p.temporalidad === temporalidad) || null
+  if (todoIncluido) {
+    // En septiembre y julio, el «todo incluido» mensual tiene un precio especial (ordenanza)
+    const mes = hoy.getMonth() + 1
+    const especial = temporalidad === 'mensual' &&
+      productos.find(p => p.tipo === 'todo_incluido' && p.temporalidad === 'mensual' && !p.requiere_abono && p.meses?.includes(mes))
+    return especial || normales(productos).find(p => p.tipo === 'todo_incluido' && p.temporalidad === temporalidad) || null
+  }
+  productos = normales(productos)
 
   const usos = sel.piscina ? ORDEN_USOS.filter(u => u === 'piscina' || sel[u]) : []
   const n = sel.packs.length

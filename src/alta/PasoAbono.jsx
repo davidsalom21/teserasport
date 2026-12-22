@@ -9,7 +9,7 @@ export default function PasoAbono({ sel, setSel, catalogo, producto }) {
   const { productos, servicios } = catalogo
   const packs = servicios.filter(s => s.tipo === 'actividad')
   const cambiar = cambios => setSel(s => ({ ...s, ...cambios }))
-  const todo = productos.find(p => p.tipo === 'todo_incluido' && p.temporalidad === sel.temporalidad)
+  const todo = elegirProducto(productos, { ...sel, todoIncluido: true })
 
   function alternarPack(codigo) {
     const ya = sel.packs.includes(codigo)

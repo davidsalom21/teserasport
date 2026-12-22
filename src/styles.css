@@ -345,3 +345,4 @@ h2 .etiqueta { margin-left: 8px; vertical-align: middle; font-size: .72rem; }
 .masivo .boton { width: auto; }
 .actividades .col-extra { align-items: center; gap: 10px; }
 .actividades .col-extra .check { flex-direction: row; }
+.acciones-cabecera { display: flex; gap: 8px; flex-wrap: wrap; } .acciones-cabecera .boton { width: auto; }

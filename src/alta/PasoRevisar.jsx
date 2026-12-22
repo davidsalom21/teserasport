@@ -1,6 +1,7 @@
 import { euros, TEMPORALIDADES, MODALIDADES } from '../lib/catalogo'
 
-export default function PasoRevisar({ producto, sel, bono, precio, datos, archivo, rgpd, setRgpd, centro, cambio, efecto, mismo, renovacion = null }) {
+export default function PasoRevisar({ producto, sel, bono, precio, datos, archivo, rgpd, setRgpd, centro, cambio, efecto, mismo, renovacion = null,
+  inicial = null, puedeDosPlazos = false, dosPlazos = false, setDosPlazos = () => {} }) {
   const temp = TEMPORALIDADES.find(t => t.id === producto.temporalidad)?.nombre
   const moda = MODALIDADES.find(m => m.id === producto.modalidad)?.nombre
 
@@ -15,7 +16,17 @@ export default function PasoRevisar({ producto, sel, bono, precio, datos, archiv
         {sel.packs.length > 0 && producto.tipo !== 'todo_incluido' && <Fila k="Actividades" v={sel.packs.join(', ')} />}
         <Fila k="Descuento" v={bono ? `${bono.nombre} (−${Number(bono.porcentaje)} %)` : 'Ninguno'} />
         {archivo && <Fila k="Justificante" v={archivo.name} />}
-        <div className="fila total"><span>Total {temp?.toLowerCase()}</span><strong>{euros(precio)}</strong></div>
+        <div className={`fila ${inicial?.nota ? '' : 'total'}`}><span>Total {temp?.toLowerCase()}</span><strong>{euros(precio)}</strong></div>
+        {inicial?.nota && <>
+          <div className="fila total"><span>A pagar ahora</span><strong>{euros(inicial.importe)}</strong></div>
+          <p className="nota">{inicial.nota}.</p>
+        </>}
+        {puedeDosPlazos && (
+          <label className="casilla">
+            <input type="checkbox" checked={dosPlazos} onChange={e => setDosPlazos(e.target.checked)} />
+            <span>Pagar en dos plazos: la mitad al empezar y la otra mitad antes del 30 de noviembre.</span>
+          </label>
+        )}
       </div>
 
       <div className="tarjeta resumen">

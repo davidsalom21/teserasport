@@ -139,7 +139,8 @@ export default function Ficha({ id, user, onVolver }) {
               <Fila k="Monitor" v={s.grupo.monitor || '—'} />
               <Fila k="Empieza" v={f(s.inicio_curso)} />
               <Fila k="Tarifa" v={s.tarifa === 'hermano' ? 'Hermano' : s.tarifa === 'abonado' ? 'Abonado (−30 %)' : 'General'} />
-              <div className="fila total"><span>A cobrar ahora</span><strong>{euros(s.precio)}</strong></div>
+              <div className="fila total"><span>A cobrar ahora</span><strong>{euros(s.importe_inicial ?? s.precio)}</strong></div>
+              {s.dos_plazos && <p className="aviso azul">Paga en dos plazos: {euros(s.importe_inicial)} ahora y {euros(s.precio - s.importe_inicial)} antes del 30 de noviembre.</p>}
             </section>
           )}
           {s.productos && (
@@ -150,7 +151,13 @@ export default function Ficha({ id, user, onVolver }) {
             {s.productos.tipo !== 'pack' && <Fila k="Horario" v={modalidad} />}
             {s.packs.length > 0 && <Fila k="Packs" v={s.packs.join(', ')} />}
             <Fila k="Descuento" v={s.bonificaciones ? `${s.bonificaciones.nombre} (−${Number(s.bonificaciones.porcentaje)} %)` : 'Ninguno'} />
-            <div className="fila total"><span>{s.tipo === 'cambio' ? 'Nuevo precio' : 'A cobrar'}</span><strong>{euros(s.precio)}</strong></div>
+            {s.importe_inicial != null && Number(s.importe_inicial) !== Number(s.precio) && s.tipo !== 'cambio' ? <>
+              <Fila k={`Precio ${s.productos.temporalidad}`} v={euros(s.precio)} />
+              <div className="fila total"><span>A cobrar ahora</span><strong>{euros(s.importe_inicial)}</strong></div>
+              <p className={s.dos_plazos ? 'aviso azul' : 'nota'}>{s.dos_plazos
+                ? `Paga en dos plazos: ${euros(s.importe_inicial)} ahora y ${euros(s.precio - s.importe_inicial)} antes del 30 de noviembre.`
+                : `${s.nota_importe}. Los siguientes periodos, el precio completo.`}</p>
+            </> : <div className="fila total"><span>{s.tipo === 'cambio' ? 'Nuevo precio' : 'A cobrar'}</span><strong>{euros(s.precio)}</strong></div>}
             <p className="nota">Trainingym: {etiquetasTrainingym(s.productos, s.packs).join(' · ')}</p>
           </section>
           )}

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { elegirProducto, precioFinal, edadEn, euros, bonosPosibles, necesitaArchivo } from '../lib/catalogo'
+import { elegirProducto, precioFinal, edadEn, euros, bonosPosibles, necesitaArchivo, importeInicial, admiteDosPlazos } from '../lib/catalogo'
 import PasoAbono from './PasoAbono'
 import PasoDatos, { DATOS_VACIOS, erroresDatos } from './PasoDatos'
 import PasoDescuento from './PasoDescuento'
@@ -34,6 +34,7 @@ export default function Alta({ catalogo: catalogoActual, user, onTerminar, cambi
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState(null)
   const [hecho, setHecho] = useState(false)
+  const [dosPlazos, setDosPlazos] = useState(false)
 
   // Rellena los datos: de la ficha elegida, o del titular si es un familiar nuevo
   useEffect(() => {
@@ -62,6 +63,12 @@ export default function Alta({ catalogo: catalogoActual, user, onTerminar, cambi
   const posibles = bonosPosibles(producto, bonificaciones, edad)
   const bono = posibles.find(b => b.id === bonoId) || null
   const precio = precioFinal(producto, bono, productos)
+  // Lo que se paga al empezar: alta a mitad de mes o de trimestre, o primer plazo del anual
+  const hoyStr = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' })
+  const inicio = hoyStr > catalogo.temporada.inicio ? hoyStr : catalogo.temporada.inicio
+  const tipoSol = cambio ? 'cambio' : renovar ? 'renovacion' : 'alta'
+  const puedeDosPlazos = !cambio && !!producto && admiteDosPlazos(producto.temporalidad, inicio, catalogo.temporada.inicio)
+  const inicial = importeInicial(precio, producto?.temporalidad, tipoSol, inicio, puedeDosPlazos && dosPlazos)
   const erroresPaso1 = useMemo(() => erroresDatos(datos, sel, servicios), [datos, sel, servicios])
 
   // Si cambia el abono y el descuento deja de valer, se quita
@@ -86,7 +93,7 @@ export default function Alta({ catalogo: catalogoActual, user, onTerminar, cambi
     if (paso < PASOS.length - 1) { setPaso(paso + 1); window.scrollTo(0, 0); return }
     setEnviando(true)
     try {
-      await enviarAlta({ catalogo, user, personaId, datos, producto, sel, bono, archivo, cambio, renovar, familiar, relacion })
+      await enviarAlta({ catalogo, user, personaId, datos, producto, sel, bono, archivo, cambio, renovar, familiar, relacion, dosPlazos: puedeDosPlazos && dosPlazos })
       setHecho(true)
     } catch (e) {
       setError(e.message)
@@ -129,6 +136,7 @@ export default function Alta({ catalogo: catalogoActual, user, onTerminar, cambi
       {pasoReal(paso) === 2 && <PasoDescuento posibles={posibles} bonoId={bonoId} setBonoId={setBonoId}
         producto={producto} productos={productos} archivo={archivo} setArchivo={setArchivo} />}
       {pasoReal(paso) === 3 && <PasoRevisar renovacion={renovar ? catalogo.temporada : null} cambio={cambio} efecto={efecto} mismo={mismo} producto={producto} sel={sel} bono={bono} precio={precio} datos={datos}
+        inicial={inicial} puedeDosPlazos={puedeDosPlazos} dosPlazos={dosPlazos} setDosPlazos={setDosPlazos}
         archivo={archivo} rgpd={rgpd} setRgpd={setRgpd} centro={catalogo.centro} />}
 
       {error && <p className="aviso error">{error}</p>}

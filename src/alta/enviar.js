@@ -2,7 +2,7 @@ import { supabase, avisar } from '../lib/supabase'
 
 // Guarda la ficha, crea la solicitud y sube el justificante.
 // El precio lo recalcula la base de datos; el que se ve en pantalla es orientativo.
-export async function enviarAlta({ catalogo, user, personaId, datos, producto, sel, bono, archivo, cambio = null, renovar = null, familiar = false, relacion = null }) {
+export async function enviarAlta({ catalogo, user, personaId, datos, producto, sel, bono, archivo, cambio = null, renovar = null, familiar = false, relacion = null, dosPlazos = false }) {
   const ficha = Object.fromEntries(Object.entries(datos).map(([k, v]) => [k, typeof v === 'string' ? v.trim() || null : v]))
   ficha.documento = ficha.documento?.toUpperCase() ?? null
   if (!ficha.tipo_documento || !ficha.documento) ficha.tipo_documento = ficha.documento ? ficha.tipo_documento : null
@@ -25,7 +25,7 @@ export async function enviarAlta({ catalogo, user, personaId, datos, producto, s
   const packs = producto.tipo === 'pack' || producto.tipo === 'combinado' ? sel.packs : []
   const { data: sol, error: e1 } = await supabase.from('solicitudes').insert({
     centro_id: catalogo.centro.id, persona_id: id, tipo: cambio ? 'cambio' : renovar ? 'renovacion' : 'alta', abono_id: cambio?.id ?? null,
-    producto_id: producto.id, packs, bonificacion_id: bono?.id ?? null, estado: 'borrador',
+    producto_id: producto.id, packs, bonificacion_id: bono?.id ?? null, estado: 'borrador', dos_plazos: dosPlazos,
   }).select('id').single()
   if (e1) throw traducir(e1)
 

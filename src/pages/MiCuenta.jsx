@@ -162,6 +162,7 @@ export default function MiCuenta({ user, catalogo, onNueva, onCambio, onFamiliar
           <p className="detalle">{grupoTexto(i.grupos)}</p>
           <p className="detalle">{i.grupos.temporalidad === 'trimestral' ? `Pagado hasta el ${fecha(i.fin_periodo)} · se renueva cada trimestre` : `Hasta el ${fecha(i.fin_periodo)}`}
             {i.tarifa !== 'general' ? ` · tarifa ${i.tarifa === 'hermano' ? 'de hermano' : 'de abonado'}` : ''}</p>
+          {i.dos_plazos && !i.segundo_plazo_pagado_at && <p className="aviso naranja">Segundo plazo pendiente: {euros(i.segundo_plazo)}, antes del 30 de noviembre en recepción.</p>}
           {i.estado === 'baja_solicitada'
             ? <>
                 <span className="etiqueta naranja">Baja confirmada · último día {fecha(i.baja_efecto)}</span>
@@ -195,6 +196,7 @@ export default function MiCuenta({ user, catalogo, onNueva, onCambio, onFamiliar
                       onClick={() => anular(bajaDe('abono_id', a.id, 'baja'), '¿Anular la baja? El abono seguirá renovándose como hasta ahora.')}>Anular la baja</button></div>}
                 </>
               : <p className="detalle">Pagado hasta el {fecha(a.fin_periodo)}{anual ? ' · termina con la temporada y no se renueva solo' : ' · se renueva solo'}</p>}
+              {a.dos_plazos && !a.segundo_plazo_pagado_at && <p className="aviso naranja">Segundo plazo pendiente: {euros(a.segundo_plazo)}, antes del 30 de noviembre en recepción.</p>}
             {a.estado === 'activo' && !futuro && !anual && (enCurso
               ? <p className="nota">Tienes una petición en curso para este abono.</p>
               : <div className="acciones pequeno">
@@ -218,7 +220,7 @@ export default function MiCuenta({ user, catalogo, onNueva, onCambio, onFamiliar
             <span className="sobretitulo">{TIPOS[s.tipo]}</span>
             <div className="fila">
               <strong>{titulo}</strong>
-              {s.precio != null && <span className="precio-peq">{euros(s.precio)}</span>}
+              {s.precio != null && <span className="precio-peq">{euros(s.importe_inicial ?? s.precio)}</span>}
             </div>
             <p className="detalle">
               {['baja', 'baja_curso'].includes(s.tipo) ? `Último día ${fecha(s.fecha_efecto)}${s.fuera_plazo ? ' (fuera de plazo: lo decide recepción)' : ''}`

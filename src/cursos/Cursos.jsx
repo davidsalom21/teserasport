@@ -19,6 +19,7 @@ export default function Cursos({ catalogo, persona, onTerminar, origenGrupo = nu
   const [grupo, setGrupo] = useState(null)
   const [inicio, setInicio] = useState('ahora')
   const [precio, setPrecio] = useState(null)
+  const [dosPlazos, setDosPlazos] = useState(false)
   const [enviando, setEnviando] = useState(false)
   const [hecho, setHecho] = useState(null)
   const [error, setError] = useState(null)
@@ -68,10 +69,15 @@ export default function Cursos({ catalogo, persona, onTerminar, origenGrupo = nu
       .then(({ data, error }) => error ? setError(error.message) : setPrecio(data))
   }, [grupo?._key || grupo?.id, fechaInicio])
 
+  // Curso anual pagado entero: se puede pagar en dos plazos si empieza hasta el 30 de noviembre
+  const puedeDosPlazos = !!precio && !precio.nota && grupo?.temporalidad === 'anual' &&
+    fechaInicio <= `${temporada.inicio.slice(0, 4)}-11-30`
+
   async function inscribir() {
     setEnviando(true); setError(null)
     const { data, error } = await supabase.from('solicitudes').insert({
       centro_id: catalogo.centro.id, persona_id: persona.id, tipo: 'curso', grupo_id: grupo.id, inicio_curso: fechaInicio, estado: 'enviada', dias: grupo._dia ? [grupo._dia] : null,
+      dos_plazos: puedeDosPlazos && dosPlazos,
     }).select('id').single()
     setEnviando(false)
     if (error) return setError(error.message)
@@ -173,6 +179,10 @@ export default function Cursos({ catalogo, persona, onTerminar, origenGrupo = nu
             <div className="fila total"><span>{precio.nota ? 'Ahora' : grupo.temporalidad === 'anual' ? 'Curso' : 'Trimestre'}</span><strong>{euros(precio.precio)}</strong></div>
             {precio.tarifa !== 'general' && <p className="nota">Con {precio.tarifa === 'hermano' ? 'tarifa de hermano' : 'el 30 % de descuento por ser abonado'}.</p>}
             {precio.nota && <p className="nota">{precio.nota} Los siguientes trimestres: {euros(precio.precio_periodo)}.</p>}
+            {puedeDosPlazos && <label className="casilla">
+              <input type="checkbox" checked={dosPlazos} onChange={e => setDosPlazos(e.target.checked)} />
+              <span>Pagar en dos plazos: {euros(Math.round(precio.precio * 50) / 100)} ahora y el resto antes del 30 de noviembre.</span>
+            </label>}
           </>}
           {error && <p className="aviso error">{error}</p>}
           <button className="boton" disabled={!precio || enviando} onClick={inscribir}>{enviando ? 'Enviando…' : `Inscribir a ${persona.nombre}`}</button>
