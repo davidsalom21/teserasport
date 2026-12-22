@@ -156,6 +156,43 @@ async function correo(para: string[], nombre: string, asunto: string, cuerpo: st
   return r.ok ? null : await r.text()
 }
 
+
+// Avisos de reservas de actividades: plaza que llega de la lista de espera o clase cancelada.
+// Solo envía lo que la base de datos ha marcado (aviso_pendiente), una vez.
+async function avisosReservas(admin: any) {
+  const { data } = await admin.from('reservas')
+    .select('id, fecha, aviso_pendiente, clase_id, personas(nombre, email, resp_email, gestionada_por), clases(actividad, hora), centros(nombre)')
+    .not('aviso_pendiente', 'is', null).limit(200)
+  let enviados = 0
+  for (const r of data ?? []) {
+    const p: any = r.personas, c: any = r.clases
+    let para = [p.email, p.resp_email].filter(Boolean) as string[]
+    if (!para.length && p.gestionada_por) {
+      const { data: t } = await admin.from('personas').select('email').eq('auth_user_id', p.gestionada_por).maybeSingle()
+      if (t?.email) para = [t.email]
+    }
+    const cuando = `${new Date(r.fecha + 'T12:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })} a las ${c.hora.slice(0, 5)}`
+    if (para.length && RESEND) {
+      let asunto: string, cuerpo: string
+      if (r.aviso_pendiente === 'plaza') {
+        asunto = `Tienes plaza en ${c.actividad}`
+        cuerpo = `<p>Se ha liberado una plaza y ya tienes sitio en <strong>${esc(c.actividad)}</strong> el ${esc(cuando)}. Estabas en la lista de espera.</p>
+          <p>Si al final no puedes ir, anula la reserva desde tu cuenta antes de la clase: quien no avisa y no viene se queda una semana sin poder reservar.</p>`
+      } else {
+        const { data: sc } = await admin.from('sesiones_canceladas').select('motivo').eq('clase_id', r.clase_id).eq('fecha', r.fecha).maybeSingle()
+        asunto = `Se ha cancelado ${c.actividad}`
+        cuerpo = `<p>Se ha cancelado la clase de <strong>${esc(c.actividad)}</strong> del ${esc(cuando)}${sc?.motivo ? ` (${esc(sc.motivo)})` : ''}. Tu reserva queda anulada.</p>
+          <p>Puedes reservar otra clase desde tu cuenta.</p>`
+      }
+      const fallo = await correo([...new Set(para)], p.nombre, asunto, cuerpo, r.centros.nombre)
+      if (fallo) continue
+      enviados++
+    }
+    await admin.from('reservas').update({ aviso_pendiente: null }).eq('id', r.id)
+  }
+  return enviados
+}
+
 const SELECT = '*, personas(*), productos(nombre, temporalidad), centros(nombre), abono:abonos!solicitudes_abono_id_fkey(fin_periodo, productos(nombre, temporalidad)), grupo:grupos(nivel, codigo, dias, hora_inicio)'
 
 async function enviar(admin: any, s: any) {
@@ -203,8 +240,12 @@ Deno.serve(async req => {
         }
         await admin.from('lista_espera').update({ aviso_pendiente: false }).eq('id', e.id)
       }
-      return json({ enviados, pendientes: (data ?? []).length, espera_enviados })
+      const reservas_enviados = await avisosReservas(admin)
+      return json({ enviados, pendientes: (data ?? []).length, espera_enviados, reservas_enviados })
     }
+
+    // Reservas de actividades: lo llama la app al anular una reserva o cancelar una clase
+    if (body.reservas) return json({ reservas_enviados: await avisosReservas(admin) })
 
     const { solicitud_id } = body
     const usuario = createClient(URL, ANON, { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } })

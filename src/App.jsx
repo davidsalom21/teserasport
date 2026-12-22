@@ -7,6 +7,7 @@ import Alta from './alta/Alta'
 import Recepcion from './recepcion/Recepcion'
 import Cursos from './cursos/Cursos'
 import HojaEspecial from './especiales/HojaEspecial'
+import Reservas from './pages/Reservas'
 
 export default function App() {
   const [session, setSession] = useState(undefined)
@@ -51,6 +52,8 @@ export default function App() {
       </nav>}>
       {vista === 'recepcion' && rol
         ? <Recepcion catalogo={catalogo} user={session.user} />
+        : vista === 'reservas'
+          ? <Reservas catalogo={catalogo} onVolver={() => setVista('cuenta')} />
         : vista === 'curso'
           ? <Cursos key={origenGrupo || 'nuevo'} catalogo={catalogo} persona={para} origenGrupo={origenGrupo} onTerminar={() => setVista('cuenta')} />
         : ['alta', 'cambio', 'familiar', 'renovar'].includes(vista)
@@ -62,6 +65,7 @@ export default function App() {
               onFamiliar={() => setVista('familiar')}
               onCurso={(p, origen = null) => { setPara(p); setOrigenGrupo(origen); setVista('curso') }}
               onRenovar={a => { setRenovar(a); setVista('renovar') }}
+              onReservas={() => setVista('reservas')}
               onCambio={a => { setCambio(a); setVista('cambio') }} />}
     </Marco>
   )

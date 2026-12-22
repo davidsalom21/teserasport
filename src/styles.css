@@ -313,3 +313,35 @@ h2 .etiqueta { margin-left: 8px; vertical-align: middle; font-size: .72rem; }
 .aquacurs .aviso-aquacurs .etiqueta { display: inline-block; margin-top: 6px; }
 .pestanas.recepcion-tabs { max-width: 780px; }
 .pestanas .contador { margin-left: 6px; }
+
+/* Reservas de actividades */
+.reservas .clases { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.clase { display: grid; grid-template-columns: 58px 1fr auto; gap: 12px; align-items: center; background: #fff; border: 1px solid var(--linea); border-radius: 12px; padding: 12px 14px; }
+.clase.cancelada { opacity: .6; }
+.clase-hora { font-weight: 700; font-size: 1.05rem; color: var(--tinta); }
+.clase-info strong { display: block; }
+.clase-info small { display: block; color: var(--suave); font-size: .8rem; margin: 2px 0 6px; }
+.clase-info .etiqueta { margin: 0; }
+.clase-quien { grid-column: 1 / -1; border-top: 1px solid var(--linea); padding-top: 10px; }
+.clase-quien .casilla { margin-top: 6px; }
+.reserva-mia { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--linea); }
+.reserva-mia small, .asistente small { display: block; color: var(--suave); font-size: .8rem; margin-top: 2px; }
+.reserva-mia:last-child { border-bottom: 0; }
+.reservar-act { margin: 14px 0; }
+.navegar-dia { display: flex; align-items: center; gap: 8px; margin: 14px 0 4px; }
+.navegar-dia input { width: auto; }
+.asistente { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--linea); }
+.asistente .botones { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.asistente .boton.peligro:not(.secundario) { background: #b4443a; border-color: #b4443a; color: #fff; }
+.campos-clase { display: flex; gap: 10px; flex-wrap: wrap; }
+.campos-clase label { display: flex; align-items: center; gap: 6px; font-size: .82rem; color: var(--suave); }
+.campos-clase input { width: 64px; padding: 5px 6px; }
+.campos-clase select { width: auto; padding: 5px 6px; }
+.masivo .fila-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.masivo select, .masivo input { width: auto; }
+.actividades .col-extra .check { display: flex; align-items: center; gap: 5px; font-size: .82rem; }
+.actividades .col-extra .check input { width: auto; }
+.asistente .boton, .clase-accion .boton { width: auto; }
+.masivo .boton { width: auto; }
+.actividades .col-extra { align-items: center; gap: 10px; }
+.actividades .col-extra .check { flex-direction: row; }

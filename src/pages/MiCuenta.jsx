@@ -22,7 +22,7 @@ const TIPOS = { alta: 'Alta', baja: 'Baja', cambio: 'Cambio de abono', renovacio
 const ABIERTAS = ['borrador', 'enviada', 'en_revision', 'requiere_correccion', 'aprobada']
 const hoy = new Date().toISOString().slice(0, 10)
 
-export default function MiCuenta({ user, catalogo, onNueva, onCambio, onFamiliar, onCurso, onRenovar }) {
+export default function MiCuenta({ user, catalogo, onNueva, onCambio, onFamiliar, onCurso, onRenovar, onReservas }) {
   const fase = faseProxima(catalogo)
   const proxima = catalogo.proxima?.temporada
   const [persona, setPersona] = useState(null)      // titular de la cuenta
@@ -65,7 +65,7 @@ export default function MiCuenta({ user, catalogo, onNueva, onCambio, onFamiliar
         .select('*, productos(nombre, temporalidad, temporada_id), bonificaciones(nombre, codigo, documento_requerido), abono:abonos!solicitudes_abono_id_fkey(fin_periodo, productos(nombre, temporalidad)), grupo:grupos(nivel, dias, hora_inicio, hora_fin, temporalidad, temporada_id)')
         .in('persona_id', ids).order('created_at', { ascending: false })
       setSolicitudes((data || []).map(s => ({ ...s, grupo: conDias(s.grupo, s.dias) })))
-      const { data: ab } = await supabase.from('abonos').select('*, productos(nombre, temporalidad)')
+      const { data: ab } = await supabase.from('abonos').select('*, productos(nombre, temporalidad, tipo)')
         .in('persona_id', ids).neq('estado', 'baja').order('fecha_inicio')
       setAbonos((ab || []).filter(a => !a.baja_efecto || a.baja_efecto >= hoy))
       const { data: ins } = await supabase.from('inscripciones').select('*, grupos(nivel, dias, hora_inicio, hora_fin, temporalidad, temporada_id)')
@@ -114,6 +114,12 @@ export default function MiCuenta({ user, catalogo, onNueva, onCambio, onFamiliar
   return (
     <div>
       <h1>Hola, {persona.nombre}</h1>
+      {abonos.some(a => a.packs?.length || a.productos?.tipo === 'todo_incluido') && (
+        <div className="aviso azul reservar-act">
+          <p><strong>Actividades dirigidas.</strong> Reserva tu plaza en sala, box o spinning hasta con dos días de antelación.</p>
+          <button className="boton" onClick={onReservas}>Reservar actividades</button>
+        </div>
+      )}
       <div className="familia">
         {familia.map(f => (
           <button key={f.id} className={f.id === actual.id ? 'activo' : ''} onClick={() => setElegida(f.id)}>

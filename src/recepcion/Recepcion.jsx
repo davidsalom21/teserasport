@@ -7,6 +7,7 @@ import Grupos from './Grupos'
 import Temporada from './Temporada'
 import Especiales from '../especiales/Especiales'
 import AquaCurs from './AquaCurs'
+import Actividades from './Actividades'
 import { grupoTexto, conDias } from '../lib/cursos'
 
 const FILTROS = [
@@ -32,13 +33,14 @@ export default function Recepcion({ catalogo, user }) {
       <div className="pestanas estrecho recepcion-tabs">
         <button className={seccion === 'solicitudes' ? 'activa' : ''} onClick={() => setSeccion('solicitudes')}>Solicitudes</button>
         <button className={seccion === 'abonados' ? 'activa' : ''} onClick={() => setSeccion('abonados')}>Abonados</button>
+        <button className={seccion === 'actividades' ? 'activa' : ''} onClick={() => setSeccion('actividades')}>Actividades</button>
         <button className={seccion === 'grupos' ? 'activa' : ''} onClick={() => setSeccion('grupos')}>Grupos</button>
         <button className={seccion === 'colegios' ? 'activa' : ''} onClick={() => setSeccion('colegios')}>Colegios</button>
         <button className={seccion === 'temporada' ? 'activa' : ''} onClick={() => setSeccion('temporada')}>Temporada</button>
         <button className={seccion === 'aquacurs' ? 'activa' : ''} onClick={() => setSeccion('aquacurs')}>AquaCurs{avisos ? <span className="contador">{avisos}</span> : null}</button>
       </div>
       {seccion === 'solicitudes' ? <Solicitudes catalogo={catalogo} user={user} />
-        : seccion === 'abonados' ? <Abonados catalogo={catalogo} /> : seccion === 'temporada' ? <Temporada catalogo={catalogo} /> : seccion === 'colegios' ? <Especiales catalogo={catalogo} /> : seccion === 'aquacurs' ? <AquaCurs catalogo={catalogo} onCambio={setAvisos} /> : <Grupos catalogo={catalogo} />}
+        : seccion === 'abonados' ? <Abonados catalogo={catalogo} /> : seccion === 'temporada' ? <Temporada catalogo={catalogo} /> : seccion === 'colegios' ? <Especiales catalogo={catalogo} /> : seccion === 'actividades' ? <Actividades catalogo={catalogo} /> : seccion === 'aquacurs' ? <AquaCurs catalogo={catalogo} onCambio={setAvisos} /> : <Grupos catalogo={catalogo} />}
     </div>
   )
 }
