@@ -62,7 +62,7 @@ export default function MiCuenta({ user, catalogo, onNueva, onCambio, onFamiliar
       if (!p) return setSolicitudes([])
       const ids = todas.map(x => x.id)
       const { data } = await supabase.from('solicitudes')
-        .select('*, productos(nombre, temporalidad, temporada_id), bonificaciones(nombre, codigo, documento_requerido), abono:abonos!solicitudes_abono_id_fkey(fin_periodo, productos(nombre, temporalidad)), grupo:grupos(nivel, dias, hora_inicio, hora_fin, temporalidad)')
+        .select('*, productos(nombre, temporalidad, temporada_id), bonificaciones(nombre, codigo, documento_requerido), abono:abonos!solicitudes_abono_id_fkey(fin_periodo, productos(nombre, temporalidad)), grupo:grupos(nivel, dias, hora_inicio, hora_fin, temporalidad, temporada_id)')
         .in('persona_id', ids).order('created_at', { ascending: false })
       setSolicitudes((data || []).map(s => ({ ...s, grupo: conDias(s.grupo, s.dias) })))
       const { data: ab } = await supabase.from('abonos').select('*, productos(nombre, temporalidad)')
@@ -137,13 +137,16 @@ export default function MiCuenta({ user, catalogo, onNueva, onCambio, onFamiliar
           {(() => {
             const nuevo = gruposNuevos.find(g => g.origen_id === i.grupo_id)
             if (!nuevo || i.grupos.temporada_id === proxima?.id) return null
-            const yaEsta = inscripciones.some(x => x.grupo_id === nuevo.id && x.persona_id === i.persona_id)
-              || solicitudes.some(s => s.grupo_id === nuevo.id && s.persona_id === i.persona_id && !['rechazada', 'anulada'].includes(s.estado))
+            // Ya renovado: plaza en su grupo nuevo o en uno del nivel recomendado de la temporada siguiente
+            const vale = (gid, nivel, temp) => gid === nuevo.id || (temp === proxima?.id && nivel && nivel === actual.nivel_recomendado)
+            const yaEsta = inscripciones.some(x => x.persona_id === i.persona_id && vale(x.grupo_id, x.grupos?.nivel, x.grupos?.temporada_id))
+              || solicitudes.some(s => s.persona_id === i.persona_id && s.grupo_id && vale(s.grupo_id, s.grupo?.nivel, s.grupo?.temporada_id) && !['rechazada', 'anulada'].includes(s.estado))
+            const cambia = actual.nivel_recomendado && actual.nivel_recomendado !== i.grupos.nivel
             return yaEsta
               ? <p className="aviso ok">Plaza para {proxima.nombre} reservada.</p>
               : <div className="aviso azul renovar">
-                  <p><strong>Renovación {proxima.nombre}.</strong> {fase === 'renovacion'
-                    ? `Hasta el ${fecha(proxima.apertura_general)} tienes preferencia para reservar plaza en este mismo grupo. Después se abre para todos.`
+                  <p><strong>Renovación {proxima.nombre}.</strong> {cambia ? `El monitor recomienda pasar a ${actual.nivel_recomendado}. ` : ''}{fase === 'renovacion'
+                    ? `Hasta el ${fecha(proxima.apertura_general)} tienes preferencia para reservar plaza en ${cambia ? 'un grupo de ese nivel o en este mismo grupo' : 'este mismo grupo'}. Después se abre para todos.`
                     : 'Ya se ha abierto para todos: reserva cuanto antes si quieres seguir en este grupo.'}</p>
                   <button className="boton" onClick={() => onCurso(actual, i.grupo_id)}>Reservar plaza para {proxima.nombre}</button>
                 </div>

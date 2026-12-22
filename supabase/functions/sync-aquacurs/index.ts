@@ -1,34 +1,56 @@
-// Trae de AquaCurs cuántos alumnos hay en cada grupo y día (sin datos personales)
-// y lo suma a las plazas ocupadas de TeseraSport. La llama un cron cada hora.
-// No necesita sesión: solo refresca recuentos.
+// Sincronización con AquaCurs. La llama un cron cada hora. No necesita sesión.
+// 1) Cuántos alumnos hay en cada grupo y día (sin datos personales) → plazas ocupadas.
+// 2) Nivel recomendado que ha enviado coordinación (con clave secreta) → renovación de junio.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
 const URL = Deno.env.get('SUPABASE_URL')!
 const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 const AQUACURS = Deno.env.get('AQUACURS_URL') ?? 'https://tcgkcpnzwapvivkaleln.supabase.co'
-// Clave pública de AquaCurs: solo da acceso a lo que su RLS permite (aquí, la función de recuentos)
+// Clave pública de AquaCurs: solo da acceso a lo que su RLS permite
 const AQUACURS_KEY = Deno.env.get('AQUACURS_KEY') ?? 'sb_publishable_Fj5gXMNwtlckWdNsnnrcpA_2_ldZSiz'
 const CENTRO = Deno.env.get('CENTRO_SLUG') ?? 'carcaixent'
 
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json' } })
 
-Deno.serve(async () => {
-  try {
-    const r = await fetch(`${AQUACURS}/rest/v1/rpc/ocupacion_grupos`, {
-      method: 'POST',
-      headers: { apikey: AQUACURS_KEY, 'Content-Type': 'application/json' },
-      body: '{}',
-    })
-    if (!r.ok) return json({ error: `AquaCurs respondió ${r.status}: ${await r.text()}` }, 502)
-    const datos = await r.json()
-    if (!Array.isArray(datos) || !datos.length) return json({ error: 'AquaCurs no ha devuelto recuentos' }, 502)
+async function rpcAquacurs(nombre: string, body: unknown) {
+  const r = await fetch(`${AQUACURS}/rest/v1/rpc/${nombre}`, {
+    method: 'POST',
+    headers: { apikey: AQUACURS_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (!r.ok) throw new Error(`AquaCurs (${nombre}) respondió ${r.status}: ${await r.text()}`)
+  return r.json()
+}
 
-    const admin = createClient(URL, SERVICE)
-    const { data: centro } = await admin.from('centros').select('id').eq('slug', CENTRO).single()
+Deno.serve(async () => {
+  const admin = createClient(URL, SERVICE)
+  const { data: centro } = await admin.from('centros').select('id').eq('slug', CENTRO).single()
+  const res: Record<string, unknown> = {}
+
+  try {
+    const datos = await rpcAquacurs('ocupacion_grupos', {})
+    if (!Array.isArray(datos) || !datos.length) throw new Error('AquaCurs no ha devuelto recuentos')
     const { data: n, error } = await admin.rpc('aplicar_ocupacion_aquacurs', { p_centro: centro!.id, p_datos: datos })
-    if (error) return json({ error: error.message }, 500)
-    return json({ grupos_actualizados: n, filas: datos.length })
+    if (error) throw error
+    res.plazas = { grupos_actualizados: n, filas: datos.length }
   } catch (e) {
-    return json({ error: String(e) }, 500)
+    res.plazas_error = String(e instanceof Error ? e.message : e)
   }
+
+  try {
+    const { data: clave, error: e1 } = await admin.rpc('clave_aquacurs')
+    if (e1 || !clave) throw new Error('Falta la clave de AquaCurs')
+    const niveles = await rpcAquacurs('nivells_per_teserasport', { p_clau: clave })
+    if (!Array.isArray(niveles)) throw new Error('Respuesta de niveles no válida')
+    // Si coordinación aún no ha enviado nada, no se borra lo que hubiera
+    if (niveles.length) {
+      const { data, error } = await admin.rpc('aplicar_niveles_aquacurs', { p_centro: centro!.id, p_datos: niveles })
+      if (error) throw error
+      res.niveles = data
+    } else res.niveles = 'sin niveles enviados'
+  } catch (e) {
+    res.niveles_error = String(e instanceof Error ? e.message : e)
+  }
+
+  return json(res, res.plazas_error && res.niveles_error ? 500 : 200)
 })

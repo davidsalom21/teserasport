@@ -10,6 +10,7 @@ export default function Cursos({ catalogo, persona, onTerminar, origenGrupo = nu
   const proxima = catalogo.proxima?.temporada
   const [temporada, setTemporada] = useState(origenGrupo && fase ? proxima : catalogo.temporada)
   const futura = temporada.id !== catalogo.temporada.id
+  const rec = persona.nivel_recomendado || null   // nivel que recomienda el diploma de AquaCurs
   const [cursos, setCursos] = useState(null)
   const [grupos, setGrupos] = useState([])
   const [plazas, setPlazas] = useState({})
@@ -34,8 +35,8 @@ export default function Cursos({ catalogo, persona, onTerminar, origenGrupo = nu
         supabase.from('grupos').select('*').eq('temporada_id', temporada.id).eq('activo', true).order('hora_inicio'),
         supabase.rpc('plazas_grupos', { p_centro: catalogo.centro.id }),
       ])
-      // En los días de renovación solo se ve su mismo grupo
-      const gs = (g.data || []).filter(x => !(futura && fase === 'renovacion') || x.origen_id === origenGrupo)
+      // En los días de renovación solo se ven su mismo grupo y los del nivel recomendado
+      const gs = (g.data || []).filter(x => !(futura && fase === 'renovacion') || x.origen_id === origenGrupo || (rec && x.nivel === rec))
       setCursos(c.data || []); setGrupos(gs)
       setPlazas(Object.fromEntries((p.data || []).map(x => [x.grupo_id, x])))
       if (futura && origenGrupo) {
@@ -105,8 +106,14 @@ export default function Cursos({ catalogo, persona, onTerminar, origenGrupo = nu
         {[catalogo.temporada, proxima].map(t => <button key={t.id} className={temporada.id === t.id ? 'activa' : ''}
           onClick={() => { setTemporada(t); setGrupo(null); setElegido(null); setCursos(null) }}>{t.nombre}</button>)}
       </div>}
-      {futura && fase === 'renovacion' && <p className="aviso azul">Hasta el {fecha(proxima.apertura_general)} tienes preferencia para seguir en tu mismo grupo
-        la temporada que viene. Si el monitor recomienda cambiar de nivel, el grupo nuevo se reserva a partir de ese día, cuando se abren las plazas para todos.</p>}
+      {futura && fase === 'renovacion' && (() => {
+        const suyo = grupos.find(x => x.origen_id === origenGrupo)
+        return rec && rec !== suyo?.nivel
+          ? <p className="aviso azul">Según su diploma, el monitor recomienda que {persona.nombre} pase a <strong>{rec}</strong>. Hasta el {fecha(proxima.apertura_general)} tienes
+              preferencia para reservar en un grupo de ese nivel o, si lo prefieres, en su mismo grupo. Después se abren las plazas para todos.</p>
+          : <p className="aviso azul">Hasta el {fecha(proxima.apertura_general)} tienes preferencia para seguir en tu mismo grupo
+              la temporada que viene. Después se abren las plazas para todos.</p>
+      })()}
       {meses == null && <p className="aviso naranja">Falta la fecha de nacimiento de {persona.nombre}. Hace falta para saber a qué curso le toca.</p>}
       {meses != null && !posibles.length && <p className="aviso naranja">Con {edadTexto(meses)} a 1 de octubre no hay cursos para su edad.</p>}
       {posibles.length > 1 && <>
@@ -129,7 +136,7 @@ export default function Cursos({ catalogo, persona, onTerminar, origenGrupo = nu
 
         {niveles.map(n => (
           <section key={n}>
-            <h2>{n}</h2>
+            <h2>{n}{futura && rec === n && <span className="etiqueta verde">Recomendado</span>}</h2>
             <div className="grupos">
               {suyos.filter(g => g.nivel === n).map(g => {
                 const pl = plazas[g.id], libres = g._dia ? (pl?.por_dia?.[g._dia] ?? g.plazas) : (pl?.libres ?? g.plazas)
@@ -146,7 +153,7 @@ export default function Cursos({ catalogo, persona, onTerminar, origenGrupo = nu
           </section>
         ))}
         {!suyos.length && <p className="nota">No hay grupos de este tipo.</p>}
-        {niveles.length > 1 && <p className="nota">¿No sabes qué nivel elegir? Escoge el más bajo: el monitor lo ajustará en las primeras clases.</p>}
+        {niveles.length > 1 && !(futura && rec) && <p className="nota">¿No sabes qué nivel elegir? Escoge el más bajo: el monitor lo ajustará en las primeras clases.</p>}
       </>}
 
       {grupo && (

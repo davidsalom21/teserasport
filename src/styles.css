@@ -295,7 +295,7 @@ label.tarjeta { margin: 12px 0; }
 /* Renovación en el mostrador */
 .boton.pequeno { min-height: 34px; padding: 6px 14px; font-size: .85rem; }
 .renovar-mostrador .tabla-fila.renovable { grid-template-columns: 28px 1.2fr 1.6fr auto; cursor: pointer; align-items: start; }
-.renovar-mostrador .tabla-fila.renovable input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--tinta); }
+.renovar-mostrador .tabla-fila.renovable input[type=checkbox] { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--tinta); }
 .renovar-mostrador .col-producto .etiqueta { margin: 6px 6px 0 0; display: inline-block; }
 @media (max-width: 720px) {
   .renovar-mostrador .tabla-fila.renovable { grid-template-columns: 28px 1fr auto; }
@@ -303,3 +303,8 @@ label.tarjeta { margin: 12px 0; }
   .renovar-mostrador .tabla-fila.renovable .col-precio { grid-row: 1; grid-column: 3; }
   .renovar-mostrador .tabla-fila.renovable .col-producto { grid-column: 2 / -1; }
 }
+.renovar-mostrador select.destino { display: block; width: 100%; margin-top: 8px; font-size: .85rem; padding: 6px 8px; }
+.renovar-mostrador .sin-aquacurs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.renovar-mostrador .sin-aquacurs small { width: 100%; }
+.renovar-mostrador .sin-aquacurs input { width: 150px; padding: 5px 8px; font-size: .85rem; }
+h2 .etiqueta { margin-left: 8px; vertical-align: middle; font-size: .72rem; }

@@ -9,13 +9,19 @@ export default function Renovar({ persona, onVolver }) {
   const [marcados, setMarcados] = useState({})
   const [ocupado, setOcupado] = useState(false)
   const [hecho, setHecho] = useState(null)
+  const [destino, setDestino] = useState({})      // curso → grupo elegido de la temporada siguiente (su mismo grupo o uno del nivel recomendado)
+  const [codigos, setCodigos] = useState({})
 
   async function cargar() {
     const { data, error } = await supabase.rpc('renovables_mostrador', { p_persona: persona.id })
     if (error) return alert(error.message)
-    setDatos(data)
+    // Si AquaCurs recomienda otro nivel, se propone el primer grupo de ese nivel con plaza
+    const d = {}
+    for (const it of data.items) if (it.alternativas?.length) d[it.id] = it.alternativas.find(a => a.libres > 0)?.id || null
+    const items = data.items.map(it => elegir(it, d[it.id]))
+    setDatos({ ...data, items }); setDestino(d)
     const m = {}
-    for (const it of data.items) if (sePuede(it) && !it.baja_pedida) m[it.id] = true
+    for (const it of items) if (sePuede(it) && !it.baja_pedida) m[it.id] = true
     setMarcados(m)
   }
   useEffect(() => { cargar() }, [persona.id])
@@ -24,13 +30,27 @@ export default function Renovar({ persona, onVolver }) {
   if (!datos) return <div>{volver}<p className="cargando">Cargando…</p></div>
 
   const t = datos.temporada
+  function cambiarDestino(it, gid) {
+    setDestino(d => ({ ...d, [it.id]: gid }))
+    const nuevo = elegir(it, gid)
+    setDatos(x => ({ ...x, items: x.items.map(y => y.id === it.id ? nuevo : y) }))
+    setMarcados(m => ({ ...m, [it.id]: sePuede(nuevo) }))
+  }
+  async function guardarCodigo(it) {
+    const c = parseInt(codigos[it.persona_id], 10)
+    if (!c) return
+    const { error } = await supabase.from('personas').update({ codigo_aquacurs: c }).eq('id', it.persona_id)
+    if (error) return alert(error.code === '23505' ? 'Ese código ya está puesto a otra persona.' : error.message)
+    alert('Guardado. El nivel recomendado llegará en la próxima sincronización (cada hora), si coordinación ya lo ha enviado.')
+    cargar()
+  }
   const elegidos = datos.items.filter(it => marcados[it.id])
   const total = elegidos.reduce((s, it) => s + Number(it.precio || 0), 0)
 
   async function renovar(cobrado) {
     setOcupado(true)
     const { data, error } = await supabase.rpc('renovar_mostrador', {
-      p_items: elegidos.map(it => ({ tipo: it.tipo, id: it.id })), p_cobrado: cobrado,
+      p_items: elegidos.map(it => ({ tipo: it.tipo, id: it.id, grupo: destino[it.id] || undefined })), p_cobrado: cobrado,
     })
     setOcupado(false)
     if (error) return alert(error.message)
@@ -58,8 +78,8 @@ export default function Renovar({ persona, onVolver }) {
         {datos.items.map(it => {
           const ok = sePuede(it)
           return (
-            <label key={it.id} className={`tabla-fila renovable${ok ? '' : ' apagada'}`}>
-              <input type="checkbox" disabled={!ok || ocupado} checked={!!marcados[it.id]}
+            <div key={it.id} className={`tabla-fila renovable${ok ? '' : ' apagada'}`}>
+              <input type="checkbox" aria-label={`Renovar ${it.persona}: ${it.actual}`} disabled={!ok || ocupado} checked={!!marcados[it.id]}
                 onChange={e => setMarcados(m => ({ ...m, [it.id]: e.target.checked }))} />
               <span className="col-nombre">
                 <strong>{it.persona}</strong>
@@ -74,12 +94,27 @@ export default function Renovar({ persona, onVolver }) {
                 {it.hecho && <span className="etiqueta verde">Ya renovado</span>}
                 {!it.hecho && !it.nuevo_id && <span className="etiqueta naranja">No existe en la temporada nueva</span>}
                 {!it.hecho && it.tipo === 'curso' && it.nuevo_id && it.libres <= 0 && <span className="etiqueta rojo">Grupo completo</span>}
+                {it.tipo === 'curso' && it.recomendado && it.recomendado !== it.nivel &&
+                  <span className="etiqueta verde">AquaCurs recomienda: {it.recomendado}</span>}
+                {it.tipo === 'curso' && !it.hecho && it.alternativas?.length > 0 &&
+                  <select className="destino" value={destino[it.id] || ''} disabled={ocupado}
+                    onChange={e => cambiarDestino(it, e.target.value || null)}>
+                    {it._propio && <option value="">Su mismo grupo · {it._propio.codigo} · {grupoTexto(conDias(it._propio, it.dias))} · {it._propioLibres} libres</option>}
+                    {it.alternativas.map(a => <option key={a.id} value={a.id} disabled={a.libres <= 0}>
+                      {a.nivel} · {a.codigo} · {grupoTexto(conDias(a, it.dias))} · {a.libres > 0 ? `${a.libres} libres` : 'completo'}</option>)}
+                  </select>}
+                {it.tipo === 'curso' && !it.hecho && !it.con_aquacurs && <span className="sin-aquacurs">
+                  <small>Sin enlazar con AquaCurs (no llega su nivel recomendado).</small>
+                  <input inputMode="numeric" placeholder="Código DeporVision" value={codigos[it.persona_id] || ''}
+                    onChange={e => setCodigos(c => ({ ...c, [it.persona_id]: e.target.value.replace(/\D/g, '') }))} />
+                  <button className="enlace" onClick={() => guardarCodigo(it)}>Enlazar</button>
+                </span>}
                 {it.baja_pedida && <span className="etiqueta naranja">Tiene la baja pedida</span>}
                 {it.justificante && !it.hecho && <span className="etiqueta azul">Pide: {it.justificante}</span>}
                 {it.bonificacion_perdida && <span className="etiqueta naranja">El descuento ya no existe: se renueva sin él</span>}
               </span>
               <strong className="col-precio">{it.precio != null ? euros(it.precio) : ''}</strong>
-            </label>
+            </div>
           )
         })}
       </div>
@@ -99,3 +134,13 @@ export default function Renovar({ persona, onVolver }) {
 }
 
 const sePuede = it => !it.hecho && !!it.nuevo_id && !(it.tipo === 'curso' && it.libres <= 0)
+
+// Aplica a un curso el grupo de destino elegido (null = su mismo grupo): cambia grupo, precio y plazas mostrados
+function elegir(it, gid) {
+  if (it.tipo !== 'curso' || !it.alternativas?.length) return it
+  const base = it._propio !== undefined ? it : { ...it, _propio: it.grupo, _propioId: it.nuevo_id, _propioLibres: it.libres, _propioPrecio: it.precio, _propioTarifa: it.tarifa }
+  const a = gid && base.alternativas.find(x => x.id === gid)
+  return a
+    ? { ...base, grupo: a, nuevo_id: a.id, libres: a.libres, precio: a.precio, tarifa: a.tarifa }
+    : { ...base, grupo: base._propio, nuevo_id: base._propioId, libres: base._propioLibres, precio: base._propioPrecio, tarifa: base._propioTarifa }
+}
