@@ -8,6 +8,7 @@ import Temporada from './Temporada'
 import Especiales from '../especiales/Especiales'
 import AquaCurs from './AquaCurs'
 import Actividades from './Actividades'
+import Caja from './Caja'
 import { grupoTexto, conDias } from '../lib/cursos'
 
 const FILTROS = [
@@ -30,8 +31,9 @@ export default function Recepcion({ catalogo, user }) {
   }, [catalogo.centro.id])
   return (
     <div>
-      <div className="pestanas estrecho recepcion-tabs">
+      <div className="pestanas estrecho recepcion-tabs no-imprimir">
         <button className={seccion === 'solicitudes' ? 'activa' : ''} onClick={() => setSeccion('solicitudes')}>Solicitudes</button>
+        <button className={seccion === 'caja' ? 'activa' : ''} onClick={() => setSeccion('caja')}>Caja</button>
         <button className={seccion === 'abonados' ? 'activa' : ''} onClick={() => setSeccion('abonados')}>Abonados</button>
         <button className={seccion === 'actividades' ? 'activa' : ''} onClick={() => setSeccion('actividades')}>Actividades</button>
         <button className={seccion === 'grupos' ? 'activa' : ''} onClick={() => setSeccion('grupos')}>Grupos</button>
@@ -40,7 +42,7 @@ export default function Recepcion({ catalogo, user }) {
         <button className={seccion === 'aquacurs' ? 'activa' : ''} onClick={() => setSeccion('aquacurs')}>AquaCurs{avisos ? <span className="contador">{avisos}</span> : null}</button>
       </div>
       {seccion === 'solicitudes' ? <Solicitudes catalogo={catalogo} user={user} />
-        : seccion === 'abonados' ? <Abonados catalogo={catalogo} /> : seccion === 'temporada' ? <Temporada catalogo={catalogo} /> : seccion === 'colegios' ? <Especiales catalogo={catalogo} /> : seccion === 'actividades' ? <Actividades catalogo={catalogo} /> : seccion === 'aquacurs' ? <AquaCurs catalogo={catalogo} onCambio={setAvisos} /> : <Grupos catalogo={catalogo} />}
+        : seccion === 'abonados' ? <Abonados catalogo={catalogo} /> : seccion === 'temporada' ? <Temporada catalogo={catalogo} /> : seccion === 'colegios' ? <Especiales catalogo={catalogo} /> : seccion === 'actividades' ? <Actividades catalogo={catalogo} /> : seccion === 'caja' ? <Caja catalogo={catalogo} /> : seccion === 'aquacurs' ? <AquaCurs catalogo={catalogo} onCambio={setAvisos} /> : <Grupos catalogo={catalogo} />}
     </div>
   )
 }

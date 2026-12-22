@@ -346,3 +346,37 @@ h2 .etiqueta { margin-left: 8px; vertical-align: middle; font-size: .72rem; }
 .actividades .col-extra { align-items: center; gap: 10px; }
 .actividades .col-extra .check { flex-direction: row; }
 .acciones-cabecera { display: flex; gap: 8px; flex-wrap: wrap; } .acciones-cabecera .boton { width: auto; }
+
+/* Caja */
+.caja-venta { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; align-items: start; }
+@media (max-width: 820px) { .caja-venta { grid-template-columns: 1fr; } }
+.caja-catalogo h3 { font-size: .9rem; color: var(--tinta-2); margin: 14px 0 8px; font-weight: 600; }
+.caja-botones { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.caja-articulo { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; background: #fff;
+  border: 1px solid var(--linea); border-radius: 12px; padding: 10px 12px; color: var(--tinta); cursor: pointer; min-height: 64px; }
+.caja-articulo:hover { border-color: var(--tinta); }
+.caja-articulo span { font-size: .9rem; line-height: 1.25; }
+.caja-ticket { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.caja-ticket .boton { width: 100%; }
+.caja-linea { border-bottom: 1px solid var(--linea); padding-bottom: 8px; display: flex; flex-direction: column; gap: 6px; }
+.caja-linea .fila { display: flex; justify-content: space-between; gap: 8px; }
+.caja-linea-opciones { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.caja-linea-opciones select { max-width: 100%; font-size: .85rem; }
+.cantidad { display: inline-flex; align-items: center; gap: 8px; }
+.cantidad button { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--linea); background: #fff; cursor: pointer; }
+.casilla.pequena { font-size: .85rem; }
+.error-texto { color: #b3261e; }
+.persona-elegida { display: flex; justify-content: space-between; align-items: center; background: var(--fondo); border-radius: 10px; padding: 8px 10px; }
+.persona-elegida small, .sugerencias small { display: block; color: var(--tinta-2); }
+.buscar-persona { position: relative; }
+.buscar-persona .buscador { margin-bottom: 4px; }
+.sugerencias { position: absolute; z-index: 5; left: 0; right: 0; background: #fff; border: 1px solid var(--linea); border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.08); }
+.sugerencias button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 8px 12px; cursor: pointer; color: var(--tinta); }
+.sugerencias button:hover { background: var(--fondo); }
+.ticket { max-width: 320px; margin: 0 auto 16px; background: #fff; border: 1px dashed var(--linea); padding: 16px; font-family: ui-monospace, monospace; font-size: .85rem; display: flex; flex-direction: column; gap: 4px; }
+.ticket hr { border: 0; border-top: 1px dashed #999; width: 100%; }
+.ticket-linea { display: flex; justify-content: space-between; gap: 8px; }
+.ticket-linea small { display: block; color: #555; }
+.ticket-linea.total { font-weight: 700; }
+.estrecho-caja { max-width: 640px; }
+@media print { .ticket { border: 0; margin: 0; } }

@@ -12,16 +12,7 @@ export default function Abonados({ catalogo }) {
   const [renovar, setRenovar] = useState(null)
   const [plazos, setPlazos] = useState(false)
   const [msg, setMsg] = useState(null)
-  const mes = new Date().getMonth() + 1
 
-  async function ampliar(a, servicio) {
-    const precio = servicio === 'gimnasio' ? '42,40' : '53,00'
-    if (!confirm(`¿Ampliar «${a.productos.nombre}» con ${servicio} hasta julio? Se cobran ${precio} € (cóbralos en recepción).`)) return
-    const { data, error } = await supabase.rpc('ampliar_abono_anual', { p_abono: a.id, p_servicio: servicio })
-    if (error) return setMsg({ error: error.message })
-    setMsg({ ok: `Ampliado: ahora es «${data.abono}». A cobrar: ${euros(data.precio)}.` })
-    cargar()
-  }
 
   async function cargar(q = buscar) {
     let consulta = supabase.from('personas')
@@ -71,10 +62,7 @@ export default function Abonados({ catalogo }) {
               <span className="col-producto">
                 {activos.length ? activos.map(a => (
                   <span key={a.id}>{a.productos.nombre}
-                    <small>{a.productos.temporalidad} · {euros(a.precio)} · hasta {fecha(a.fin_periodo)}{a.dos_plazos && !a.segundo_plazo_pagado_at ? ` · 2.º plazo pendiente (${euros(a.segundo_plazo)})` : ''}</small>
-                    {a.productos.temporalidad === 'anual' && a.estado === 'activo' && mes >= 2 && mes <= 7 &&
-                      ['gimnasio', 'balneario'].filter(x => !a.productos.usos_libres?.includes(x)).map(x =>
-                        <button key={x} className="enlace" onClick={() => ampliar(a, x)}>Ampliar con {x}</button>)}</span>
+                    <small>{a.productos.temporalidad} · {euros(a.precio)} · hasta {fecha(a.fin_periodo)}{a.dos_plazos && !a.segundo_plazo_pagado_at ? ` · 2.º plazo pendiente (${euros(a.segundo_plazo)})` : ''}</small></span>
                 )) : <small>Sin abono activo</small>}
               </span>
               <span className="col-extra">
