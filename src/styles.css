@@ -308,3 +308,8 @@ label.tarjeta { margin: 12px 0; }
 .renovar-mostrador .sin-aquacurs small { width: 100%; }
 .renovar-mostrador .sin-aquacurs input { width: 150px; padding: 5px 8px; font-size: .85rem; }
 h2 .etiqueta { margin-left: 8px; vertical-align: middle; font-size: .72rem; }
+.aquacurs h2 { margin-top: 22px; }
+.aquacurs .acciones-aviso { gap: 6px; justify-content: flex-end; }
+.aquacurs .aviso-aquacurs .etiqueta { display: inline-block; margin-top: 6px; }
+.pestanas.recepcion-tabs { max-width: 780px; }
+.pestanas .contador { margin-left: 6px; }
