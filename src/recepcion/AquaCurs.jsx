@@ -74,6 +74,8 @@ export default function AquaCurs({ catalogo, onCambio }) {
       {msg?.error && <p className="aviso error">{msg.error}</p>}
       {msg?.ok && <p className="aviso azul">{msg.ok}</p>}
 
+      <CargaInicial conexion={centro.aquacurs_conexion} onHecho={cargar} />
+
       {centro.aquacurs_conexion && (cola.length > 0 || errores.length > 0) && (
         <section className="tarjeta">
           <h2>Pendiente de enviar a AquaCurs</h2>
@@ -131,5 +133,70 @@ function Aviso({ a, ocupado, accion }) {
           {a.tipo === 'cambio_grupo' ? 'No aplicar' : 'Sigue apuntado'}</button>
       </span>
     </div>
+  )
+}
+
+// Carga inicial: los alumnos que hoy están en AquaCurs pasan a TeseraSport (fichas sin cuenta + cursos)
+function CargaInicial({ conexion, onHecho }) {
+  const [abierta, setAbierta] = useState(false)
+  const [res, setRes] = useState(null)
+  const [ocupado, setOcupado] = useState(false)
+  const [error, setError] = useState(null)
+
+  async function llamar(aplicar) {
+    if (aplicar && !confirm(`Se crearán ${res.fichas_nuevas} fichas y ${res.inscripciones_nuevas} cursos, y se encenderá la conexión con AquaCurs. Hazlo el día que TeseraSport sustituya a DeporVision. ¿Seguir?`)) return
+    setOcupado(true); setError(null)
+    const { data, error } = await supabase.functions.invoke('carga-aquacurs', { body: { aplicar } })
+    setOcupado(false)
+    if (error || data?.error) {
+      let m = data?.error || error.message
+      try { m = (await error.context.json()).error || m } catch { /* sin detalle */ }
+      return setError(m)
+    }
+    setRes(data)
+    if (aplicar) onHecho()
+  }
+
+  if (!abierta) return (
+    <p className="nota"><button className="enlace" onClick={() => setAbierta(true)}>Carga inicial de alumnos desde AquaCurs</button>
+      {' '}(se hace una vez, el día del cambio)</p>
+  )
+  const sinGrupo = res ? Object.entries(res.grupos_no_encontrados || {}) : []
+  return (
+    <section className="tarjeta">
+      <h2>Carga inicial desde AquaCurs</h2>
+      <p className="detalle">Pasa a TeseraSport los alumnos que hoy están en AquaCurs, con sus cursos. Se crean como fichas sin cuenta;
+        los hermanos con el mismo correo van en la misma familia. Cuando la familia se registra con ese correo, los ve en su cuenta.
+        Los que ya estaban en TeseraSport no se repiten.</p>
+      {!res?.aplicado && <button className="boton secundario" disabled={ocupado} onClick={() => llamar(false)}>{ocupado && !res ? 'Leyendo AquaCurs…' : res ? 'Volver a leer' : 'Ver qué se cargaría (no cambia nada)'}</button>}
+      {error && <p className="aviso error">{error}</p>}
+      {res && <>
+        <div className="resumen">
+          <div className="fila"><span>Alumnos en AquaCurs (sin contar los que ya son de TeseraSport)</span><strong>{res.alumnos}</strong></div>
+          <div className="fila"><span>Fichas nuevas</span><strong>{res.fichas_nuevas}</strong></div>
+          <div className="fila"><span>Ya estaban en TeseraSport (se enlazan)</span><strong>{res.ya_estaban}</strong></div>
+          <div className="fila"><span>Cursos nuevos</span><strong>{res.inscripciones_nuevas}</strong></div>
+          {res.aplicado && <div className="fila"><span>Familias nuevas</span><strong>{res.familias_nuevas}</strong></div>}
+          <div className="fila"><span>Nombres que conviene revisar</span><strong>{res.nombres_a_revisar}</strong></div>
+          {res.sin_fecha > 0 && <div className="fila"><span>Sin fecha de nacimiento</span><strong>{res.sin_fecha}</strong></div>}
+        </div>
+        {res.nombres_a_revisar > 0 && <details>
+          <summary>Nombres a revisar: AquaCurs guarda el nombre junto y aquí se separa en nombre y apellidos</summary>
+          <div className="tabla">{res.muestra_nombres.map(x => (
+            <div key={x.codusu} className="tabla-fila estatica"><span className="col-nombre"><strong>{x.nom}</strong><small>Código {x.codusu}</small></span>
+              <span className="col-producto">Nombre: {x.nombre} · Apellidos: {[x.apellido1, x.apellido2].filter(Boolean).join(' ')}</span></div>))}</div>
+          <p className="nota">Se cargan así y salen marcados en la ficha para corregirlos.</p>
+        </details>}
+        {sinGrupo.length > 0 && <p className="aviso naranja">Grupos de AquaCurs que no existen en TeseraSport (esos cursos no se cargan): {sinGrupo.map(([k, v]) => `${k} (${v})`).join(', ')}.</p>}
+        {res.errores?.length > 0 && <div className="aviso naranja"><p><strong>{res.errores.length} avisos</strong></p>
+          {res.errores.slice(0, 30).map((e, i) => <p key={i}>{e.nom}{e.grupo ? ` · ${e.grupo}` : ''}: {e.error}</p>)}</div>}
+        {res.aplicado
+          ? <p className="aviso azul">Carga hecha y conexión encendida.{res.sincronizacion?.envio ? ` Enviados a AquaCurs: ${res.sincronizacion.envio.enviados}.` : ' AquaCurs lo recibirá en menos de 15 minutos.'}</p>
+          : !conexion
+            ? <button className="boton" disabled={ocupado || !res.fichas_nuevas && !res.inscripciones_nuevas} onClick={() => llamar(true)}>{ocupado ? 'Cargando…' : 'Cargar y encender la conexión'}</button>
+            : <button className="boton" disabled={ocupado || !res.fichas_nuevas && !res.inscripciones_nuevas} onClick={() => llamar(true)}>{ocupado ? 'Cargando…' : 'Cargar los que faltan'}</button>}
+      </>}
+      <button className="enlace" onClick={() => setAbierta(false)}>Cerrar</button>
+    </section>
   )
 }

@@ -38,6 +38,7 @@ export default function MiCuenta({ user, catalogo, onNueva, onCambio, onFamiliar
   const [version, setVersion] = useState(0)
   const [gruposNuevos, setGruposNuevos] = useState([])
   const recargar = () => setVersion(v => v + 1)
+  const [porReclamar, setPorReclamar] = useState(0)
   const [anulando, setAnulando] = useState(null)
   async function anular(s, pregunta) {
     if (!s || !confirm(pregunta)) return
@@ -60,6 +61,7 @@ export default function MiCuenta({ user, catalogo, onNueva, onCambio, onFamiliar
       setPersona(p)
       setFamilia(p ? [p, ...todas.filter(x => x.id !== p.id)] : [])
       if (!p) return setSolicitudes([])
+      supabase.rpc('hijos_por_reclamar').then(({ data }) => setPorReclamar(data || 0))
       const ids = todas.map(x => x.id)
       const { data } = await supabase.from('solicitudes')
         .select('*, productos(nombre, temporalidad, temporada_id), bonificaciones(nombre, codigo, documento_requerido), abono:abonos!solicitudes_abono_id_fkey(fin_periodo, productos(nombre, temporalidad)), grupo:grupos(nivel, dias, hora_inicio, hora_fin, temporalidad, temporada_id)')
@@ -105,6 +107,7 @@ export default function MiCuenta({ user, catalogo, onNueva, onCambio, onFamiliar
   if (familia.length === 1 && !solicitudes.length && !abonos.length) return (
     <div className="vacio">
       <h1>Hola, {persona.nombre}</h1>
+      {porReclamar > 0 && <HijosEncontrados n={porReclamar} onHecho={() => { setPorReclamar(0); recargar() }} />}
       <p className="entradilla">Todavía no tienes ningún abono. Te llevará unos cinco minutos.</p>
       <button className="boton" onClick={() => onNueva(persona)}>Empezar mi alta</button>
       <p className="nota">¿Vienes a apuntar a tus hijos? <button className="enlace" onClick={onFamiliar}>Añade un familiar</button></p>
@@ -114,6 +117,7 @@ export default function MiCuenta({ user, catalogo, onNueva, onCambio, onFamiliar
   return (
     <div>
       <h1>Hola, {persona.nombre}</h1>
+      {porReclamar > 0 && <HijosEncontrados n={porReclamar} onHecho={() => { setPorReclamar(0); recargar() }} />}
       {abonos.some(a => a.packs?.length || a.productos?.tipo === 'todo_incluido') && (
         <div className="aviso azul reservar-act">
           <p><strong>Actividades dirigidas.</strong> Reserva tu plaza en sala, box o spinning hasta con dos días de antelación.</p>
@@ -252,6 +256,25 @@ export default function MiCuenta({ user, catalogo, onNueva, onCambio, onFamiliar
           <button className="boton secundario" onClick={() => onNueva(actual)}>Nueva alta{actual.id !== persona.id ? ` para ${actual.nombre}` : ''}</button>
           <button className="boton secundario" onClick={() => onCurso(actual)}>Apuntar a un curso</button>
         </div>}
+    </div>
+  )
+}
+
+// Alumnos de los cursos que ya estaban en la piscina antes de TeseraSport, con el correo de esta cuenta
+function HijosEncontrados({ n, onHecho }) {
+  const [ocupado, setOcupado] = useState(false)
+  async function si() {
+    setOcupado(true)
+    const { error } = await supabase.rpc('reclamar_hijos')
+    setOcupado(false)
+    if (error) return alert(error.message)
+    onHecho()
+  }
+  return (
+    <div className="aviso azul reservar-act">
+      <p><strong>{n === 1 ? 'Hemos encontrado a un alumno' : `Hemos encontrado a ${n} alumnos`} de los cursos de natación con tu correo.</strong> Añádelos a tu cuenta para ver sus cursos y gestionarlos desde aquí.</p>
+      <button className="boton" disabled={ocupado} onClick={si}>{ocupado ? 'Añadiendo…' : 'Añadir a mi cuenta'}</button>
+      <p className="nota">Si no son tuyos, no los añadas y avisa en recepción.</p>
     </div>
   )
 }

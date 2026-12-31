@@ -12,11 +12,21 @@ export default function Abonados({ catalogo }) {
   const [renovar, setRenovar] = useState(null)
   const [plazos, setPlazos] = useState(false)
   const [msg, setMsg] = useState(null)
+  const [editando, setEditando] = useState(null)
+
+  async function guardarNombre() {
+    const { id, nombre, apellido1, apellido2 } = editando
+    if (!nombre.trim() || !apellido1.trim()) return alert('Hacen falta el nombre y el primer apellido')
+    const { error } = await supabase.from('personas').update({ nombre: nombre.trim(), apellido1: apellido1.trim(),
+      apellido2: apellido2.trim() || null, revisar_nombre: false }).eq('id', id)
+    if (error) return alert(error.message)
+    setEditando(null); cargar()
+  }
 
 
   async function cargar(q = buscar) {
     let consulta = supabase.from('personas')
-      .select('id, nombre, apellido1, apellido2, documento, email, auth_user_id, abonos(*, productos(nombre, temporalidad, usos_libres))')
+      .select('id, nombre, apellido1, apellido2, documento, email, auth_user_id, gestionada_por, resp_email, revisar_nombre, importada_aquacurs_at, abonos(*, productos(nombre, temporalidad, usos_libres))')
       .eq('centro_id', catalogo.centro.id).order('created_at', { ascending: false }).limit(50)
     const t = q.trim().replace(/[,()]/g, ' ')
     if (t) consulta = consulta.or(`nombre.ilike.%${t}%,apellido1.ilike.%${t}%,documento.ilike.%${t}%`)
@@ -56,8 +66,16 @@ export default function Abonados({ catalogo }) {
           return (
             <div key={p.id} className="tabla-fila estatica">
               <span className="col-nombre">
+                {editando?.id === p.id ? <span className="editar-nombre">
+                  <input value={editando.nombre} onChange={e => setEditando({ ...editando, nombre: e.target.value })} placeholder="Nombre" />
+                  <input value={editando.apellido1} onChange={e => setEditando({ ...editando, apellido1: e.target.value })} placeholder="Primer apellido" />
+                  <input value={editando.apellido2} onChange={e => setEditando({ ...editando, apellido2: e.target.value })} placeholder="Segundo apellido" />
+                  <span><button className="boton pequeno" onClick={guardarNombre}>Guardar</button> <button className="enlace" onClick={() => setEditando(null)}>Cancelar</button></span>
+                </span> : <>
                 <strong>{p.nombre} {p.apellido1} {p.apellido2}</strong>
-                <small>{p.documento} · {p.auth_user_id ? 'con cuenta en la app' : 'sin cuenta'}</small>
+                <small>{p.documento ? `${p.documento} · ` : ''}{p.auth_user_id ? 'con cuenta en la app' : p.gestionada_por ? 'en la cuenta de su familia' : p.importada_aquacurs_at ? `de AquaCurs, esperando a que la familia se registre${p.resp_email ? ` (${p.resp_email})` : ''}` : 'sin cuenta'}</small>
+                {p.revisar_nombre && <button className="enlace" onClick={() => setEditando({ id: p.id, nombre: p.nombre, apellido1: p.apellido1, apellido2: p.apellido2 || '' })}>Revisar nombre y apellidos</button>}
+                </>}
               </span>
               <span className="col-producto">
                 {activos.length ? activos.map(a => (
@@ -67,7 +85,7 @@ export default function Abonados({ catalogo }) {
               </span>
               <span className="col-extra">
                 {catalogo.proxima && <button className="boton pequeno" onClick={() => setRenovar(p)}>Renovar</button>}
-                {!p.auth_user_id && (codigos[p.id]
+                {!p.auth_user_id && !p.gestionada_por && !p.importada_aquacurs_at && (codigos[p.id]
                   ? <span className="codigo">{codigos[p.id]}<small>válido 7 días</small></span>
                   : <button className="enlace" onClick={() => codigo(p.id)}>Código para la app</button>)}
               </span>

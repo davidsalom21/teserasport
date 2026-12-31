@@ -380,3 +380,4 @@ h2 .etiqueta { margin-left: 8px; vertical-align: middle; font-size: .72rem; }
 .ticket-linea.total { font-weight: 700; }
 .estrecho-caja { max-width: 640px; }
 @media print { .ticket { border: 0; margin: 0; } }
+.editar-nombre { display: flex; flex-direction: column; gap: 6px; } .editar-nombre input { padding: 6px 8px; }
