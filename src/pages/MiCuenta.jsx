@@ -7,6 +7,8 @@ import Baja from './Baja'
 import Resguardo from './Resguardo'
 import BajaCurso from './BajaCurso'
 import { grupoTexto, conDias } from '../lib/cursos'
+import { Permisos } from '../lib/consentimientos'
+import { edadEn } from '../lib/catalogo'
 
 const ESTADOS = {
   borrador: ['Sin enviar', 'gris'],
@@ -67,7 +69,7 @@ export default function MiCuenta({ user, catalogo, onNueva, onCambio, onFamiliar
         .select('*, productos(nombre, temporalidad, temporada_id), bonificaciones(nombre, codigo, documento_requerido), abono:abonos!solicitudes_abono_id_fkey(fin_periodo, productos(nombre, temporalidad)), grupo:grupos(nivel, dias, hora_inicio, hora_fin, temporalidad, temporada_id)')
         .in('persona_id', ids).order('created_at', { ascending: false })
       setSolicitudes((data || []).map(s => ({ ...s, grupo: conDias(s.grupo, s.dias) })))
-      const { data: ab } = await supabase.from('abonos').select('*, productos(nombre, temporalidad, tipo)')
+      const { data: ab } = await supabase.from('abonos').select('*, productos(nombre, temporalidad, tipo, usos_libres)')
         .in('persona_id', ids).neq('estado', 'baja').order('fecha_inicio')
       setAbonos((ab || []).filter(a => !a.baja_efecto || a.baja_efecto >= hoy))
       const { data: ins } = await supabase.from('inscripciones').select('*, grupos(nivel, dias, hora_inicio, hora_fin, temporalidad, temporada_id)')
@@ -256,6 +258,7 @@ export default function MiCuenta({ user, catalogo, onNueva, onCambio, onFamiliar
           <button className="boton secundario" onClick={() => onNueva(actual)}>Nueva alta{actual.id !== persona.id ? ` para ${actual.nombre}` : ''}</button>
           <button className="boton secundario" onClick={() => onCurso(actual)}>Apuntar a un curso</button>
         </div>}
+      <Permisos key={actual.id} persona={actual} edad={susAbonos.some(a => a.productos?.tipo === 'todo_incluido' || a.productos?.usos_libres?.includes('gimnasio')) ? edadEn(actual.fecha_nacimiento) : null} />
     </div>
   )
 }

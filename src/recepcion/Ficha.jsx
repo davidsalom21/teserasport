@@ -4,6 +4,7 @@ import { euros, edadEn, MODALIDADES } from '../lib/catalogo'
 import { etiquetasTrainingym } from '../lib/etiquetas'
 import { SELECT_SOLICITUD } from './Recepcion'
 import { grupoTexto, conDias } from '../lib/cursos'
+import { Permisos } from '../lib/consentimientos'
 
 const ESTADO = {
   enviada: 'Enviada', en_revision: 'En revisión', requiere_correccion: 'Esperando corrección',
@@ -182,6 +183,8 @@ export default function Ficha({ id, user, onVolver }) {
             </section>
           )}
         </div>
+
+        {p && <Permisos persona={p} via="recepcion" edad={s.productos && (s.productos.tipo === 'todo_incluido' || s.productos.usos_libres?.includes('gimnasio')) ? edadEn(p.fecha_nacimiento) : null} />}
 
         <section className="tarjeta">
           <h2>Datos para DeporVision</h2>

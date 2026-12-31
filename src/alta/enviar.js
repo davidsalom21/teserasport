@@ -1,8 +1,9 @@
 import { supabase, avisar } from '../lib/supabase'
+import { guardarConsentimientos, guardarAutorizacion } from '../lib/consentimientos'
 
 // Guarda la ficha, crea la solicitud y sube el justificante.
 // El precio lo recalcula la base de datos; el que se ve en pantalla es orientativo.
-export async function enviarAlta({ catalogo, user, personaId, datos, producto, sel, bono, archivo, cambio = null, renovar = null, familiar = false, relacion = null, dosPlazos = false }) {
+export async function enviarAlta({ catalogo, user, personaId, datos, producto, sel, bono, archivo, cambio = null, renovar = null, familiar = false, relacion = null, dosPlazos = false, opcionales = {}, autorizacion = null }) {
   const ficha = Object.fromEntries(Object.entries(datos).map(([k, v]) => [k, typeof v === 'string' ? v.trim() || null : v]))
   ficha.documento = ficha.documento?.toUpperCase() ?? null
   if (!ficha.tipo_documento || !ficha.documento) ficha.tipo_documento = ficha.documento ? ficha.tipo_documento : null
@@ -39,6 +40,10 @@ export async function enviarAlta({ catalogo, user, personaId, datos, producto, s
     })
     if (e3) throw traducir(e3)
   }
+
+  // Casillas y autorización: cada envío deja su registro (quién, cuándo y con qué texto)
+  await guardarConsentimientos(id, { inscripcion: true, ...opcionales }, { solicitudId: sol.id })
+  if (autorizacion) await guardarAutorizacion(id, autorizacion, { solicitudId: sol.id })
 
   const { error: e4 } = await supabase.from('solicitudes').update({ estado: 'enviada' }).eq('id', sol.id)
   if (e4) throw traducir(e4)

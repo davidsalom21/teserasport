@@ -23,7 +23,7 @@ export function erroresDatos(d, sel, servicios) {
         err.push(`Para el ${s.nombre.toLowerCase()} hay que tener al menos ${s.edad_minima} años.`)
     }
   }
-  if (edad != null && sel.todoIncluido && edad < 16) err.push('El Todo incluido incluye gimnasio: hay que tener al menos 16 años.')
+  if (edad != null && sel.todoIncluido && edad < 14) err.push('El Todo incluido incluye gimnasio: hay que tener al menos 14 años.')
   return err
 }
 

@@ -1,7 +1,9 @@
 import { euros, TEMPORALIDADES, MODALIDADES } from '../lib/catalogo'
+import { TEXTOS, INFO_DATOS, CasillasOpcionales, Autorizacion } from '../lib/consentimientos'
 
 export default function PasoRevisar({ producto, sel, bono, precio, datos, archivo, rgpd, setRgpd, centro, cambio, efecto, mismo, renovacion = null,
-  inicial = null, puedeDosPlazos = false, dosPlazos = false, setDosPlazos = () => {} }) {
+  inicial = null, puedeDosPlazos = false, dosPlazos = false, setDosPlazos = () => {},
+  opcionales = {}, setOpcionales = () => {}, enNombreDe = null, autorizacion = null, setAutorizacion = () => {} }) {
   const temp = TEMPORALIDADES.find(t => t.id === producto.temporalidad)?.nombre
   const moda = MODALIDADES.find(m => m.id === producto.modalidad)?.nombre
 
@@ -58,10 +60,17 @@ export default function PasoRevisar({ producto, sel, bono, precio, datos, archiv
       <p className="nota">Cuando se apruebe tendrás unos días para pasar a pagar. Para darte de baja hay que avisar como muy tarde el día 24 del último mes.</p>
       </>}
 
+      {autorizacion && <Autorizacion valor={autorizacion} setValor={setAutorizacion}
+        menor={`${datos.nombre} ${datos.apellido1} ${datos.apellido2 || ''}`.trim()} nacimiento={datos.fecha_nacimiento} />}
+
+      <h2>Permisos</h2>
+      <details className="info-datos"><summary>Información sobre protección de datos</summary><p className="nota">{INFO_DATOS}</p></details>
       <label className="casilla">
         <input type="checkbox" checked={rgpd} onChange={e => setRgpd(e.target.checked)} />
-        <span>Acepto que {centro.nombre} trate mis datos para gestionar mi inscripción, conforme a su política de protección de datos.</span>
+        <span><strong>{TEXTOS.inscripcion}</strong> (obligatorio)</span>
       </label>
+      <CasillasOpcionales valores={opcionales} setValores={setOpcionales} enNombreDe={enNombreDe} />
+      <p className="nota">Las tres últimas son voluntarias y las puedes cambiar cuando quieras desde Mi cuenta.</p>
     </section>
   )
 }
