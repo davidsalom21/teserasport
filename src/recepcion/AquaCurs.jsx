@@ -18,7 +18,7 @@ export default function AquaCurs({ catalogo, onCambio }) {
   async function cargar() {
     const [c, a, q] = await Promise.all([
       supabase.from('centros').select('id, aquacurs_conexion, aquacurs_sync_at, aquacurs_avisos_at').eq('id', catalogo.centro.id).single(),
-      supabase.from('avisos_aquacurs').select('*, personas(nombre, apellido1), inscripciones(grupos(codigo, nivel))')
+      supabase.from('avisos_aquacurs').select('*, personas(nombre, apellido1), inscripciones(fecha_inicio, grupos(codigo, nivel))')
         .eq('centro_id', catalogo.centro.id).order('created_at', { ascending: false }).limit(200),
       supabase.from('aquacurs_pendientes').select('persona_id, at, intentos, error, personas(nombre, apellido1)')
         .eq('centro_id', catalogo.centro.id).order('at'),
@@ -110,6 +110,9 @@ function Aviso({ a, ocupado, accion }) {
   const d = a.detalle || {}
   const nombre = a.personas ? `${a.personas.nombre} ${a.personas.apellido1}` : a.nombre
   const grupo = a.inscripciones?.grupos
+  // Normativa 24.9: los cambios de curso se hacen durante el primer mes del servicio
+  const ini = a.inscripciones?.fecha_inicio
+  const tarde = a.tipo === 'cambio_grupo' && ini && (() => { const l = new Date(ini + 'T12:00'); l.setMonth(l.getMonth() + 1); return new Date(d.at || a.created_at) > l })()
   return (
     <div className="tabla-fila estatica aviso-aquacurs">
       <span className="col-nombre">
@@ -118,7 +121,8 @@ function Aviso({ a, ocupado, accion }) {
       </span>
       <span className="col-producto">
         {a.tipo === 'cambio_grupo'
-          ? <>De <strong>{d.de_codi || '—'}</strong>{dias(d.de_dies)} a <strong>{d.a_codi || '—'}</strong>{dias(d.a_dies)}<small>Hecho en AquaCurs por {d.per || 'coordinación'}</small></>
+          ? <>De <strong>{d.de_codi || '—'}</strong>{dias(d.de_dies)} a <strong>{d.a_codi || '—'}</strong>{dias(d.a_dies)}<small>Hecho en AquaCurs por {d.per || 'coordinación'}</small>
+            {tarde && <small className="error-texto">Fuera del primer mes del curso (normativa 24.9): confirma con coordinación que está supervisado.</small>}</>
           : <>{grupo ? `${grupo.nivel} · ${grupo.codigo}` : d.codi}<small>{d.per || 'Un monitor'}: {a.tipo === 'baja_duda' ? 'no lo reconoce o hace tiempo que no viene; ¿sigue apuntado?' : d.motiu || 'avisa de que se ha dado de baja'}</small></>}
         {!a.persona_id && <span className="etiqueta naranja">No está enlazado con nadie de TeseraSport</span>}
       </span>

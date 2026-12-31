@@ -23,7 +23,7 @@ export default function Grupos({ catalogo }) {
   useEffect(() => {
     (async () => {
       const [g, p] = await Promise.all([
-        supabase.from('grupos').select('*, cursos(nombre, orden)').eq('temporada_id', temporadaId).order('nivel').order('hora_inicio'),
+        supabase.from('grupos').select('*, cursos(nombre, orden, minimo_alumnos)').eq('temporada_id', temporadaId).order('nivel').order('hora_inicio'),
         supabase.rpc('plazas_grupos', { p_centro: catalogo.centro.id }),
       ])
       setGrupos(g.data || [])
@@ -35,6 +35,7 @@ export default function Grupos({ catalogo }) {
     const { error } = await supabase.from('grupos').update({
       plazas: Number(editando.plazas), hora_inicio: editando.hora_inicio, hora_fin: editando.hora_fin,
       monitor: editando.monitor || null, activo: editando.activo,
+      minimo_alumnos: editando.minimo_alumnos === '' || editando.minimo_alumnos == null ? null : Number(editando.minimo_alumnos),
     }).eq('id', g.id).select('id').single()
     if (error) return alert(error.code === 'PGRST116' ? 'Solo un administrador del centro puede cambiar los grupos.' : error.message)
     setEditando(null); setVersion(v => v + 1)
@@ -54,7 +55,10 @@ export default function Grupos({ catalogo }) {
   if (nuevo) return <NuevoCursillo temporadaId={temporadaId} catalogo={catalogo} onVolver={hecho => { setNuevo(false); if (hecho) setVersion(v => v + 1) }} />
   const q = filtro.toLowerCase()
   const tipos = [...new Map(grupos.map(g => [g.curso_id, g.cursos])).entries()].sort((a, b) => a[1].orden - b[1].orden)
-  const visibles = grupos.filter(g => (tipo === 'todos' || g.curso_id === tipo)
+  const minimo = g => g.minimo_alumnos ?? g.cursos?.minimo_alumnos
+  const bajo = g => minimo(g) && g.activo && (plazas[g.id]?.ocupadas ?? 0) < minimo(g)
+  const nBajo = grupos.filter(bajo).length
+  const visibles = grupos.filter(g => (tipo === 'todos' || g.curso_id === tipo || (tipo === 'bajo' && bajo(g)))
     && (!q || `${g.nivel} ${g.codigo} ${g.monitor} ${g.dias.join(' ')}`.toLowerCase().includes(q)))
 
   return (
@@ -69,6 +73,7 @@ export default function Grupos({ catalogo }) {
       </div>}
       <div className="filtros">
         <button className={tipo === 'todos' ? 'activo' : ''} onClick={() => setTipo('todos')}>Todos</button>
+        {nBajo > 0 && <button className={tipo === 'bajo' ? 'activo' : ''} onClick={() => setTipo('bajo')}>Por debajo del mínimo ({nBajo})</button>}
         {tipos.map(([id, c]) => <button key={id} className={tipo === id ? 'activo' : ''} onClick={() => setTipo(id)}>{c.nombre}</button>)}
       </div>
       <input className="buscador" placeholder="Buscar por nivel, código, monitor o día" value={filtro} onChange={e => setFiltro(e.target.value)} />
@@ -81,7 +86,7 @@ export default function Grupos({ catalogo }) {
               <button className="tabla-fila" onClick={() => abrir(g)}>
                 <span className="col-nombre"><strong>{g.nivel}</strong><small>{g.codigo}{g.monitor ? ` · ${g.monitor}` : ''}</small></span>
                 <span className="col-producto">{grupoTexto(g)}<small>{g.fecha_inicio ? `del ${fechaCorta(g.fecha_inicio)} al ${fechaCorta(g.fecha_fin)} · ${g.dias.length * 4} sesiones` : g.temporalidad}</small></span>
-                <span className="col-extra">{!g.activo && <span className="etiqueta rojo">Oculto</span>}{p.en_espera > 0 && <span className="etiqueta naranja">{p.en_espera} en espera</span>}</span>
+                <span className="col-extra">{!g.activo && <span className="etiqueta rojo">Oculto</span>}{bajo(g) && <span className="etiqueta naranja" title="Normativa 22.3: la dirección puede anular el grupo">Mínimo {minimo(g)}</span>}{p.en_espera > 0 && <span className="etiqueta naranja">{p.en_espera} en espera</span>}</span>
                 <strong className={`col-precio ${lleno ? 'rojo' : ''}`}>{p.ocupadas}/{g.plazas}</strong>
               </button>
               {abierto === g.id && (
@@ -91,6 +96,7 @@ export default function Grupos({ catalogo }) {
                       <label>Plazas<input type="number" min="0" value={editando.plazas} onChange={e => setEditando({ ...editando, plazas: e.target.value })} /></label>
                       <label>Empieza<input type="time" value={editando.hora_inicio.slice(0, 5)} onChange={e => setEditando({ ...editando, hora_inicio: e.target.value })} /></label>
                       <label>Acaba<input type="time" value={editando.hora_fin.slice(0, 5)} onChange={e => setEditando({ ...editando, hora_fin: e.target.value })} /></label>
+                      <label>Mínimo de alumnos<input type="number" min="1" placeholder={g.cursos?.minimo_alumnos ?? ''} value={editando.minimo_alumnos ?? ''} onChange={e => setEditando({ ...editando, minimo_alumnos: e.target.value })} /></label>
                       <label>Monitor<input value={editando.monitor || ''} onChange={e => setEditando({ ...editando, monitor: e.target.value })} /></label>
                       <label className="check"><input type="checkbox" checked={editando.activo} onChange={e => setEditando({ ...editando, activo: e.target.checked })} /> Visible para apuntarse online</label>
                       <div className="acciones">
@@ -165,7 +171,7 @@ function NuevoCursillo({ temporadaId, catalogo, onVolver }) {
         <label>Tipo<select value={f.curso_id} onChange={e => cambiar('curso_id', e.target.value)}>{cursos.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}</select></label>
         <label>Código<input value={f.codigo} onChange={e => cambiar('codigo', e.target.value)} placeholder="Ej. INT-JUL-1" /></label>
         <label>Nivel<input value={f.nivel} onChange={e => cambiar('nivel', e.target.value)} placeholder="Ej. Iniciación" /></label>
-        <div><span className="etiqueta-campo">Días</span>
+        <div style={{ gridColumn: '1 / -1' }}><span className="etiqueta-campo">Días</span>
           <div className="filtros">{DIAS.map(d => <button key={d} className={f.dias.includes(d) ? 'activo' : ''} onClick={() => dia(d)}>{d === 'miercoles' ? 'miércoles' : d}</button>)}</div></div>
         <label>Empieza<input type="time" value={f.hora_inicio} onChange={e => cambiar('hora_inicio', e.target.value)} /></label>
         <label>Acaba<input type="time" value={f.hora_fin} onChange={e => cambiar('hora_fin', e.target.value)} /></label>
