@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { grupoTexto } from '../lib/cursos'
+import { euros } from '../lib/catalogo'
+
+const fechaCorta = f => new Date(f + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })
+const DIAS = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes']
 
 // Ocupación de cada grupo y su lista de espera
 export default function Grupos({ catalogo }) {
@@ -13,6 +17,7 @@ export default function Grupos({ catalogo }) {
   const [editando, setEditando] = useState(null)
   const [version, setVersion] = useState(0)
   const [temporadaId, setTemporadaId] = useState(catalogo.temporada.id)
+  const [nuevo, setNuevo] = useState(false)
   const sig = catalogo.proxima?.temporada
 
   useEffect(() => {
@@ -46,6 +51,7 @@ export default function Grupos({ catalogo }) {
   }
 
   if (!grupos) return <p className="cargando">Cargando…</p>
+  if (nuevo) return <NuevoCursillo temporadaId={temporadaId} catalogo={catalogo} onVolver={hecho => { setNuevo(false); if (hecho) setVersion(v => v + 1) }} />
   const q = filtro.toLowerCase()
   const tipos = [...new Map(grupos.map(g => [g.curso_id, g.cursos])).entries()].sort((a, b) => a[1].orden - b[1].orden)
   const visibles = grupos.filter(g => (tipo === 'todos' || g.curso_id === tipo)
@@ -53,7 +59,10 @@ export default function Grupos({ catalogo }) {
 
   return (
     <div>
-      <h1>Grupos</h1>
+      <div className="ficha-cabecera">
+        <h1>Grupos</h1>
+        <button className="boton secundario" onClick={() => setNuevo(true)}>+ Cursillo intensivo</button>
+      </div>
       {sig && <div className="pestanas estrecho">
         <button className={temporadaId === catalogo.temporada.id ? 'activa' : ''} onClick={() => { setTemporadaId(catalogo.temporada.id); setTipo('todos') }}>{catalogo.temporada.nombre}</button>
         <button className={temporadaId === sig.id ? 'activa' : ''} onClick={() => { setTemporadaId(sig.id); setTipo('todos') }}>{sig.nombre}</button>
@@ -71,7 +80,7 @@ export default function Grupos({ catalogo }) {
             <div key={g.id}>
               <button className="tabla-fila" onClick={() => abrir(g)}>
                 <span className="col-nombre"><strong>{g.nivel}</strong><small>{g.codigo}{g.monitor ? ` · ${g.monitor}` : ''}</small></span>
-                <span className="col-producto">{grupoTexto(g)}<small>{g.temporalidad}</small></span>
+                <span className="col-producto">{grupoTexto(g)}<small>{g.fecha_inicio ? `del ${fechaCorta(g.fecha_inicio)} al ${fechaCorta(g.fecha_fin)} · ${g.dias.length * 4} sesiones` : g.temporalidad}</small></span>
                 <span className="col-extra">{!g.activo && <span className="etiqueta rojo">Oculto</span>}{p.en_espera > 0 && <span className="etiqueta naranja">{p.en_espera} en espera</span>}</span>
                 <strong className={`col-precio ${lleno ? 'rojo' : ''}`}>{p.ocupadas}/{g.plazas}</strong>
               </button>
@@ -113,6 +122,64 @@ export default function Grupos({ catalogo }) {
           )
         })}
       </div>
+    </div>
+  )
+}
+
+// Cursillo intensivo: un grupo con fechas propias. Se paga el mes entero según los días por semana
+// (2 días = 8 sesiones, 3 = 12, 4 = 16, 5 = 20), con los precios de la ordenanza.
+function NuevoCursillo({ temporadaId, catalogo, onVolver }) {
+  const [cursos, setCursos] = useState([])
+  const [tarifas, setTarifas] = useState([])
+  const [f, setF] = useState({ curso_id: '', codigo: '', nivel: '', dias: ['lunes', 'martes', 'miercoles', 'jueves'], hora_inicio: '10:00', hora_fin: '10:45',
+    plazas: 10, monitor: '', fecha_inicio: '', fecha_fin: '', activo: true })
+  const [error, setError] = useState(null)
+  useEffect(() => {
+    supabase.from('cursos').select('id, nombre, cursos_tarifas(sesiones, general, temporalidad)').eq('temporada_id', temporadaId).eq('intensivo', true).order('orden')
+      .then(({ data }) => { setCursos(data || []); if (data?.[0]) setF(x => ({ ...x, curso_id: x.curso_id || data[0].id })) })
+  }, [temporadaId])
+  const curso = cursos.find(c => c.id === f.curso_id)
+  const tarifa = curso?.cursos_tarifas.find(t => t.temporalidad === 'mensual' && t.sesiones === f.dias.length)
+  const cambiar = (k, v) => setF(x => ({ ...x, [k]: v }))
+  const dia = d => cambiar('dias', f.dias.includes(d) ? f.dias.filter(x => x !== d) : DIAS.filter(x => x === d || f.dias.includes(x)))
+
+  async function guardar() {
+    setError(null)
+    if (!f.codigo.trim() || !f.nivel.trim()) return setError('Pon el código y el nivel')
+    if (!f.fecha_inicio || !f.fecha_fin || f.fecha_fin < f.fecha_inicio) return setError('Revisa las fechas')
+    if (f.fecha_inicio.slice(0, 7) !== f.fecha_fin.slice(0, 7)) return setError('Un cursillo va dentro de un mismo mes (el precio de la ordenanza es mensual)')
+    if (!tarifa) return setError('Elige de 2 a 5 días a la semana')
+    const { error } = await supabase.from('grupos').insert({ centro_id: catalogo.centro.id, temporada_id: temporadaId, curso_id: f.curso_id,
+      codigo: f.codigo.trim(), nivel: f.nivel.trim(), dias: f.dias, hora_inicio: f.hora_inicio, hora_fin: f.hora_fin, plazas: Number(f.plazas),
+      monitor: f.monitor.trim() || null, temporalidad: 'mensual', activo: f.activo, fecha_inicio: f.fecha_inicio, fecha_fin: f.fecha_fin })
+    if (error) return setError(error.code === '42501' ? 'Solo un administrador del centro puede crear grupos.' : error.message)
+    onVolver(true)
+  }
+
+  return (
+    <div className="estrecho-caja">
+      <button className="enlace" onClick={() => onVolver(false)}>← Volver a grupos</button>
+      <h1>Nuevo cursillo intensivo</h1>
+      <p className="detalle">Las familias lo verán en Cursos y se apuntan como a un curso normal. Se paga el mes entero y la inscripción acaba sola el último día.</p>
+      <div className="editar-grupo">
+        <label>Tipo<select value={f.curso_id} onChange={e => cambiar('curso_id', e.target.value)}>{cursos.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}</select></label>
+        <label>Código<input value={f.codigo} onChange={e => cambiar('codigo', e.target.value)} placeholder="Ej. INT-JUL-1" /></label>
+        <label>Nivel<input value={f.nivel} onChange={e => cambiar('nivel', e.target.value)} placeholder="Ej. Iniciación" /></label>
+        <div><span className="etiqueta-campo">Días</span>
+          <div className="filtros">{DIAS.map(d => <button key={d} className={f.dias.includes(d) ? 'activo' : ''} onClick={() => dia(d)}>{d === 'miercoles' ? 'miércoles' : d}</button>)}</div></div>
+        <label>Empieza<input type="time" value={f.hora_inicio} onChange={e => cambiar('hora_inicio', e.target.value)} /></label>
+        <label>Acaba<input type="time" value={f.hora_fin} onChange={e => cambiar('hora_fin', e.target.value)} /></label>
+        <label>Primer día<input type="date" value={f.fecha_inicio} onChange={e => cambiar('fecha_inicio', e.target.value)} /></label>
+        <label>Último día<input type="date" value={f.fecha_fin} onChange={e => cambiar('fecha_fin', e.target.value)} /></label>
+        <label>Plazas<input type="number" min="1" value={f.plazas} onChange={e => cambiar('plazas', e.target.value)} /></label>
+        <label>Monitor<input value={f.monitor} onChange={e => cambiar('monitor', e.target.value)} /></label>
+        <label className="check"><input type="checkbox" checked={f.activo} onChange={e => cambiar('activo', e.target.checked)} /> Visible para apuntarse online</label>
+      </div>
+      {curso && <p className={tarifa ? 'aviso azul' : 'aviso naranja'}>{tarifa
+        ? `${f.dias.length * 4} sesiones al mes: ${euros(tarifa.general)}.`
+        : 'Los cursillos de la ordenanza son de 2 a 5 días a la semana.'}</p>}
+      {error && <p className="aviso error">{error}</p>}
+      <div className="acciones"><button className="boton" onClick={guardar}>Crear el cursillo</button></div>
     </div>
   )
 }

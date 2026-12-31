@@ -27,7 +27,7 @@ export default function Cursos({ catalogo, persona, onTerminar, origenGrupo = nu
   const meses = mesesA1Oct(persona.fecha_nacimiento, temporada)
   const hoy = new Date().toISOString().slice(0, 10)
   const proximo = siguienteTrimestre()
-  const fechaInicio = futura ? `${temporada.inicio.slice(0, 4)}-10-01` : grupo?.temporalidad === 'trimestral' && inicio === 'siguiente' ? proximo : hoy
+  const fechaInicio = grupo?.fecha_inicio ? grupo.fecha_inicio : futura ? `${temporada.inicio.slice(0, 4)}-10-01` : grupo?.temporalidad === 'trimestral' && inicio === 'siguiente' ? proximo : hoy
 
   useEffect(() => {
     (async () => {
@@ -37,7 +37,7 @@ export default function Cursos({ catalogo, persona, onTerminar, origenGrupo = nu
         supabase.rpc('plazas_grupos', { p_centro: catalogo.centro.id }),
       ])
       // En los días de renovación solo se ven su mismo grupo y los del nivel recomendado
-      const gs = (g.data || []).filter(x => !(futura && fase === 'renovacion') || x.origen_id === origenGrupo || (rec && x.nivel === rec))
+      const gs = (g.data || []).filter(x => !x.fecha_fin || x.fecha_fin >= hoy).filter(x => !(futura && fase === 'renovacion') || x.origen_id === origenGrupo || (rec && x.nivel === rec))
       setCursos(c.data || []); setGrupos(gs)
       setPlazas(Object.fromEntries((p.data || []).map(x => [x.grupo_id, x])))
       if (futura && origenGrupo) {
@@ -136,7 +136,7 @@ export default function Cursos({ catalogo, persona, onTerminar, origenGrupo = nu
           <button className={tempActual === 'trimestral' ? 'activa' : ''} onClick={() => { setTemp('trimestral'); setGrupo(null) }}>2 días · trimestral</button>
           <button className={tempActual === 'anual' ? 'activa' : ''} onClick={() => { setTemp('anual'); setGrupo(null) }}>1 día · anual</button>
         </div>}
-        <p className="nota">{tempActual === 'trimestral'
+        <p className="nota">{curso.intensivo ? 'Cursillo de un mes: se paga entero al apuntarse y no se renueva.' : tempActual === 'trimestral'
           ? 'Se renueva solo cada trimestre (octubre–diciembre, enero–marzo, abril–junio). Para no renovar hay que avisar antes del día 15 del último mes.'
           : 'De octubre a junio. Si se empieza después de enero, se paga por trimestres.'}</p>
 
@@ -150,6 +150,7 @@ export default function Cursos({ catalogo, persona, onTerminar, origenGrupo = nu
                   <button key={g._key || g.id} className={`grupo ${(grupo?._key || grupo?.id) === (g._key || g.id) ? 'activo' : ''} ${libres <= 0 ? 'lleno' : ''}`}
                     onClick={() => libres > 0 ? setGrupo(g) : null}>
                     <strong>{grupoTexto(g)}</strong>
+                    {g.fecha_inicio && <small>Del {fecha(g.fecha_inicio)} al {fecha(g.fecha_fin)} · {g.dias.length * 4} sesiones</small>}
                     <small>{libres > 0 ? `${libres} ${libres === 1 ? 'plaza libre' : 'plazas libres'}` : 'Completo'}</small>
                     {libres <= 0 && <span className="enlace" onClick={e => { e.stopPropagation(); esperar(g) }}>Apuntarme a la lista de espera</span>}
                   </button>
@@ -166,7 +167,8 @@ export default function Cursos({ catalogo, persona, onTerminar, origenGrupo = nu
         <div className="tarjeta resumen">
           <h2>{grupo.nivel}</h2>
           <div className="fila"><span>Horario</span><strong>{grupoTexto(grupo)}</strong></div>
-          {futura && <div className="fila"><span>Empieza</span><strong>{fecha(fechaInicio)}</strong></div>}
+          {grupo.fecha_inicio ? <div className="fila"><span>Fechas</span><strong>Del {fecha(grupo.fecha_inicio)} al {fecha(grupo.fecha_fin)}</strong></div>
+            : futura && <div className="fila"><span>Empieza</span><strong>{fecha(fechaInicio)}</strong></div>}
           {grupo.temporalidad === 'trimestral' && !futura && (
             <label>¿Cuándo empieza?
               <select value={inicio} onChange={e => setInicio(e.target.value)}>
@@ -176,7 +178,7 @@ export default function Cursos({ catalogo, persona, onTerminar, origenGrupo = nu
             </label>
           )}
           {precio && <>
-            <div className="fila total"><span>{precio.nota ? 'Ahora' : grupo.temporalidad === 'anual' ? 'Curso' : 'Trimestre'}</span><strong>{euros(precio.precio)}</strong></div>
+            <div className="fila total"><span>{precio.nota ? 'Ahora' : grupo.fecha_inicio ? 'Cursillo' : grupo.temporalidad === 'anual' ? 'Curso' : 'Trimestre'}</span><strong>{euros(precio.precio)}</strong></div>
             {precio.tarifa !== 'general' && <p className="nota">Con {precio.tarifa === 'hermano' ? 'tarifa de hermano' : 'el 30 % de descuento por ser abonado'}.</p>}
             {precio.nota && <p className="nota">{precio.nota} Los siguientes trimestres: {euros(precio.precio_periodo)}.</p>}
             {puedeDosPlazos && <label className="casilla">
